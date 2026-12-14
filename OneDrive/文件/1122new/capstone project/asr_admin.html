@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>語音學習｜醫語搞定</title>
+  <style>
+    :root { --brand: #2563eb; --ink: #0f172a; --ink2: #334155; --mute: #64748b; --line: #e2e8f0; --bg: #f4f7fb; --green: #15803d; --red: #b91c1c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+    .container { max-width: 1100px; margin: 0 auto; padding: 18px 16px 60px; }
+    .admin-nav { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .admin-nav a { padding: 8px 14px; border-radius: 999px; background: #fff; border: 1px solid var(--line); color: var(--brand); text-decoration: none; font-weight: 700; font-size: 14px; }
+    .admin-nav a.active { background: var(--brand); color: #fff; border-color: transparent; }
+    h1 { margin: 6px 0 4px; font-size: 24px; }
+    .sub { color: var(--mute); font-size: 14px; line-height: 1.7; margin: 0 0 14px; }
+    .how { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 12px 0 18px; }
+    .how div { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; font-size: 13.5px; line-height: 1.6; color: var(--ink2); }
+    .how b { display: block; color: var(--ink); font-size: 14.5px; margin-bottom: 2px; }
+    h2 { font-size: 17px; margin: 22px 0 8px; display: flex; align-items: center; gap: 8px; }
+    .n { font-size: 12.5px; background: #e2e8f0; color: var(--ink2); border-radius: 999px; padding: 1px 9px; }
+    .rule { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-top: 8px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+    .rule.hot { border-color: #93c5fd; box-shadow: 0 0 0 3px #eff6ff; }
+    .pair { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 16px; font-weight: 800; }
+    .pair input { width: 120px; font: inherit; font-size: 16px; font-weight: 800; padding: 5px 8px; border-radius: 8px; border: 1px solid #cbd5e1; }
+    .pair input.from { color: var(--red); } .pair input.to { color: var(--green); }
+    .arrow { color: var(--mute); }
+    .meta { margin-top: 6px; font-size: 12.5px; color: var(--mute); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .tag { display: inline-block; font-size: 12px; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; }
+    .tag.doctor { background: #ede9fe; color: #6d28d9; } .tag.test { background: #ecfeff; color: #0e7490; } .tag.cnt { background: #fef3c7; color: #92400e; }
+    .ex { margin-top: 6px; font-size: 13px; color: var(--ink2); line-height: 1.6; }
+    .ex s { color: #94a3b8; }
+    .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .btn { border: none; background: var(--brand); color: #fff; font: inherit; font-weight: 800; font-size: 14px; padding: 8px 13px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
+    .btn.ghost { background: #fff; color: var(--ink2); border: 1px solid var(--line); }
+    .warn { font-size: 12.5px; color: #b45309; margin-top: 4px; }
+    .empty { background: #fff; border: 2px dashed #cbd5e1; border-radius: 14px; padding: 18px; color: var(--mute); text-align: center; font-size: 14px; }
+    .msg { font-size: 13px; font-weight: 700; margin-left: 6px; } .msg.err { color: var(--red); }
+    details summary { cursor: pointer; color: var(--mute); font-weight: 700; margin-top: 18px; }
+    @media (max-width: 640px) { .rule { grid-template-columns: 1fr; } .acts { justify-content: flex-start; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="admin-nav">
+      <a href="/staff">🏠 後台首頁</a>
+      <a href="/">👤 病人掛號頁面</a>
+      <a href="/api/admin/today">🩺 今日看診清單</a>
+      <a href="/voicetest">🎙️ 語音辨識測試</a>
+      <a href="/api/admin/asr" class="active">🧠 語音學習</a>
+    </nav>
+    <h1>🧠 語音學習：審核辨識修正規則</h1>
+    <p class="sub">系統會從大家的修正中，找出「常被聽錯的詞」變成候選規則。<b>按「加入修正表」後才會生效</b>，避免錯誤的修改影響所有病患。只記錄文字片段，不存錄音、不存病患身分。</p>
+    <div class="how">
+      <div><b>① 收集</b>病患在確認框改掉辨識錯的字、醫師在看診清單更正病患回答、語音測試頁的測試結果。</div>
+      <div><b>② 歸納</b>比對修改前後，抽出被換掉的詞，同樣的錯誤累計次數，次數越多排越前面。</div>
+      <div><b>③ 人工確認</b>確認是辨識錯字（不是病患改內容）再加入；可以先修改「聽成／改成」的字。</div>
+      <div><b>④ 生效</b>病患端語音辨識立刻套用，也會提示給台語辨識模型，讓它更容易聽出這些詞。</div>
+    </div>
+    <div id="box"><div class="empty">載入中…</div></div>
+  </div>
+  <script>
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    let DATA = null;
+    const SRC = { patient: "病患修正", doctor: "醫師修正", test: "語音測試" };
+    function srcTags(it) {
+      return Object.entries(it.sources || {}).map(([k, n]) => `<span class="tag ${k}">${SRC[k] || k} ${n}</span>`).join("");
+    }
+    function examples(it) {
+      return (it.examples || []).map((e) => `<div>「<s>${esc(e.heard)}</s>」→「${esc(e.corrected)}」<span class="tag ${e.source}" style="margin-left:4px">${SRC[e.source] || ""}</span></div>`).join("");
+    }
+    function pendingHtml(it) {
+      const short = it.from.length <= 2;
+      return `<div class="rule ${it.count >= 2 ? "hot" : ""}" data-key="${esc(it.key)}">
+        <div>
+          <div class="pair">聽成 <input class="from" value="${esc(it.from)}" maxlength="8" aria-label="聽成" /><span class="arrow">→</span>改成 <input class="to" value="${esc(it.to)}" maxlength="8" aria-label="改成" /></div>
+          <div class="meta"><span class="tag cnt">出現 ${it.count} 次</span>${srcTags(it)}<span>最近：${esc(String(it.last_at || "").replace("T", " "))}</span></div>
+          ${short ? `<div class="warn">⚠️ 只有兩個字的規則比較容易誤改別的詞（例如「通風→痛風」會改到「家裡通風」），可以把前後的字一起加進去，例如「有通風→有痛風」。</div>` : ""}
+          <div class="ex">${examples(it)}</div>
+        </div>
+        <div class="acts"><button class="btn" data-act="approve">✓ 加入修正表</button><button class="btn ghost" data-act="reject">忽略</button><span class="msg"></span></div>
+      </div>`;
+    }
+    function approvedHtml(it) {
+      return `<div class="rule" data-key="${esc(it.key)}">
+        <div><div class="pair"><span style="color:var(--red)">${esc(it.from)}</span><span class="arrow">→</span><span style="color:var(--green)">${esc(it.to)}</span></div>
+          <div class="meta"><span class="tag cnt">累計 ${it.count} 次</span>${srcTags(it)}${it.decided_by ? `<span>${esc(it.decided_by)} 於 ${esc(String(it.decided_at || "").replace("T", " "))} 加入</span>` : ""}</div></div>
+        <div class="acts"><button class="btn ghost" data-act="disable">停用</button><span class="msg"></span></div>
+      </div>`;
+    }
+    function render() {
+      const d = DATA;
+      document.getElementById("box").innerHTML = `
+        <h2>待審核 <span class="n">${d.pending.length}</span></h2>
+        ${d.pending.length ? d.pending.map(pendingHtml).join("") : `<div class="empty">目前沒有新的候選規則。病患修正辨識結果、醫師更正回答、或到「語音辨識測試」測一輪，就會出現在這裡。</div>`}
+        <h2>已生效的學習規則 <span class="n">${d.approved.length}</span></h2>
+        ${d.approved.length ? d.approved.map(approvedHtml).join("") : `<div class="empty">還沒有加入任何學習規則（內建的 43 條醫療用語修正一直都有效）。</div>`}
+        ${d.rejected.length ? `<details><summary>已忽略 ${d.rejected.length} 條（同樣的修正不會再累計）</summary>${d.rejected.map((it) => `<div class="rule" data-key="${esc(it.key)}"><div class="pair">${esc(it.from)} → ${esc(it.to)}</div><div class="acts"><button class="btn ghost" data-act="restore">移回待審核</button><span class="msg"></span></div></div>`).join("")}</details>` : ""}`;
+      document.querySelectorAll("[data-act]").forEach((b) => b.onclick = () => decide(b));
+    }
+    async function decide(btn) {
+      const row = btn.closest(".rule"), msg = row.querySelector(".msg");
+      const body = { key: row.dataset.key, action: btn.dataset.act };
+      if (body.action === "approve") { body.from_text = row.querySelector(".from").value.trim(); body.to_text = row.querySelector(".to").value.trim(); }
+      btn.disabled = true; msg.className = "msg"; msg.textContent = "…";
+      try {
+        const r = await fetch("/api/admin/asr/decide", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const d = await r.json();
+        if (d.status !== "success") throw new Error(d.message || "失敗");
+        await load();
+      } catch (e) { btn.disabled = false; msg.className = "msg err"; msg.textContent = e.message; }
+    }
+    async function load() {
+      const box = document.getElementById("box");
+      try {
+        const r = await fetch("/api/admin/asr/data", { cache: "no-store" });
+        if (r.status === 401) { box.innerHTML = `<div class="empty">尚未登入或登入已過期，請先到 <a href="/staff">醫院方登入</a>。</div>`; return; }
+        DATA = await r.json(); render();
+      } catch (e) { box.innerHTML = `<div class="empty">連線後端失敗，請確認伺服器已啟動。</div>`; }
+    }
+    load();
+  </script>
+</body>
+</html>

@@ -1,0 +1,175 @@
+--- before/taigi_asr.py
++++ after/taigi_asr.py
+@@ -1,8 +1,7 @@
+ """Isolated Mandarin/Taigi speech routes; app.py's existing install hook is unchanged.
+ 
+-ASR runs locally. Taigi TTS uses an installed nan voice in the browser or the
+-explicitly configured Yating v2 Taiwanese voice. No Mandarin voice masquerades
+-as Taigi. Audio/transcripts are never written to an application log/database.
++ASR and Taigi TTS run locally. MMS synthesis uses a separate Python environment.
++No API key or cloud synthesis fallback. Clinical/booking logic is unchanged.
+ """
+ import asyncio
+ import base64
+@@ -230,49 +229,15 @@
+     return bytes(data)
+ 
+ 
+-def _tts_key():
+-    return os.getenv("YATING_TTS_KEY", "").strip() or os.getenv("YATING_API_KEY", "").strip()
+-
+-
+-def _tts_voice(lang):
+-    voice = os.getenv("YATING_TAIGI_VOICE", "tai_female_1") if lang == "taigi" else "zh_en_female_2"
+-    if lang == "taigi" and voice not in {"tai_female_1", "tai_male_1", "tai_female_2"}:
+-        raise SpeechError("invalid_voice", "台語聲音設定錯誤，請使用 tai_ 開頭的支援聲音。", 503)
+-    return voice
+-
+-
+-async def _synthesize(text, lang):
+-    if not _tts_key():
+-        raise SpeechError("tts_not_configured", "台語朗讀尚未設定：請在後端設定 YATING_TTS_KEY，或安裝真正支援 nan-TW 的系統聲音。", 503)
+-    import httpx
+-    payload = {"input": {"text": text, "type": "text"},
+-               "voice": {"model": _tts_voice(lang), "speed": 1.0, "pitch": 1.0, "energy": 1.0},
+-               "audioConfig": {"encoding": "LINEAR16", "sampleRate": "16K"}}
+-    try:
+-        # Fixed service URL, no credentials/URLs supplied by browsers. No retry:
+-        # retries may create duplicate billable requests after a timeout.
+-        async with httpx.AsyncClient(timeout=httpx.Timeout(125, connect=10), follow_redirects=False) as client:
+-            response = await client.post("https://tts.api.yating.tw/v2/speeches/short",
+-                                         headers={"key": _tts_key()}, json=payload)
+-        if response.status_code in {401, 403}:
+-            raise SpeechError("tts_auth", "台語朗讀金鑰無效、權限不足或額度不足，請檢查雅婷後台。", 503)
+-        response.raise_for_status()
+-        encoded = response.json().get("audioContent", "")
+-        if not isinstance(encoded, str) or len(encoded) > 16 * 1024 * 1024:
+-            raise ValueError("invalid encoded audio")
+-        audio = base64.b64decode(encoded, validate=True)
+-        # LINEAR16 is documented as WAV; refuse JSON/HTML/empty or invalid audio.
+-        with wave.open(io.BytesIO(audio), "rb") as wav:
+-            if wav.getnframes() < 1 or wav.getsampwidth() != 2 or wav.getframerate() != 16000:
+-                raise ValueError("invalid wav")
+-        return audio
+-    except SpeechError:
+-        raise
+-    except httpx.TimeoutException:
+-        raise SpeechError("tts_timeout", "台語語音合成逾時，請稍後重試。", 504) from None
+-    except Exception as exc:
+-        print("語音合成失敗：", type(exc).__name__)
+-        raise SpeechError("tts_unavailable", "語音合成暫時無法使用，請先查看畫面文字。", 502) from None
++async def _synthesize(text, lang, text_format="hanzi"):
++    if lang != "taigi":
++        raise SpeechError("invalid_tts_language", "此本機模型僅支援台語；華語使用瀏覽器朗讀。", 400)
++    from local_taigi_tts import LocalTTSError, synthesize
++    try:
++        return await run_in_threadpool(synthesize, text, text_format)
++    except LocalTTSError as exc:
++        status = 422 if exc.code == "unsupported_pronunciation" else 429 if exc.code == "busy" else 503
++        raise SpeechError(exc.code, exc.message, status) from None
+ 
+ 
+ def _error(exc):
+@@ -286,12 +251,11 @@
+ 
+     @app.get("/api/speech/status")
+     async def speech_status():
++        from local_taigi_tts import status as local_status
+         installed = importlib.util.find_spec("faster_whisper") is not None
+         return {"status": "success", "asr": {"installed": installed, "states": dict(_state),
+                 "models": {"zh": ZH_MODEL_ID, "taigi": MODEL_ID}, "max_seconds": MAX_SECONDS},
+-                "tts": {"taigi": "configured_not_verified" if _tts_key() else "not_configured",
+-                        "provider": "yating-v2" if _tts_key() else None,
+-                        "mandarin": "browser", "native_taigi_voice": "checked_in_browser"}}
++                "tts": local_status()}
+ 
+     @app.get("/api/speech/client.js")
+     async def speech_client():
+@@ -340,7 +304,10 @@
+             if tts_slots.locked():
+                 raise SpeechError("busy", "語音合成忙碌，請稍後重試。", 429)
+             async with tts_slots:
+-                audio = await _synthesize(text, lang)
++                text_format = payload.get("text_format", "hanzi")
++                if not isinstance(text_format, str) or text_format not in {"hanzi", "poj"}:
++                    raise SpeechError("invalid_text_format", "文字格式只支援 hanzi 或 poj。", 400)
++                audio = await _synthesize(text, lang, text_format)
+             return Response(audio, media_type="audio/wav", headers={"Cache-Control": "no-store", "X-Speech-Language": lang})
+         except SpeechError as exc:
+             return _error(exc)
+--- before/speech_engine.js
++++ after/speech_engine.js
+@@ -69,14 +69,14 @@
+       };
+       (async () => {
+         // Some browsers populate installed voices asynchronously.
+-        let voice = nativeVoice(lang);
+-        if (!voice && root.speechSynthesis) {
++        let voice = lang === "zh" ? nativeVoice(lang) : null;
++        if (lang === "zh" && !voice && root.speechSynthesis) {
+           await new Promise(r => setTimeout(r, 180));
+           voice = nativeVoice(lang);
+         }
+         for (const part of splitText(text)) {
+           if (p.finished || id !== generation) return;
+-          if (lang === "zh" || voice) {
++          if (lang === "zh") {
+             if (!root.speechSynthesis) throw new Error("此瀏覽器無法朗讀，請查看畫面文字。");
+             await new Promise((done, reject) => {
+               const utterance = new SpeechSynthesisUtterance(part);
+@@ -91,7 +91,7 @@
+             });
+             clearTimeout(p.timer);
+           } else {
+-            // Never substitute zh-TW for Taigi. Credentials stay on the backend.
++            // Taigi always uses the local MMS backend; no cloud/native fallback.
+             p.timer = setTimeout(() => p.controller.abort(), 130000);
+             const response = await fetch(`${base}/api/speech/tts`, {
+               method: "POST", headers: { "Content-Type": "application/json" },
+--- before/speech_check.html
++++ after/speech_check.html
+@@ -14,8 +14,10 @@
+ <p role="status" id="feedback"></p>
+ <label for="result">辨識文字（可修改後試聽）</label><textarea id="result"></textarea>
+ <pre id="metrics">等待辨識。</pre>
++<label>台語輸入格式 <select id="format"><option value="hanzi">中文文字（本機字典轉讀音）</option><option value="poj">白話字 POJ（已校對讀音）</option></select></label>
++<p><small>本機模型為閩南語聲音，非專門訓練的台灣骨科聲音；字典轉讀音不等於完整國台語翻譯，需試聽確認。</small></p>
+ <button id="play">依選定語言朗讀</button><button id="silence">停止播放</button>
+-<p><small>華語朗讀使用瀏覽器聲音。台語優先使用真正支援 nan 的已安裝聲音；否則由後端串接雅婷台語合成，會將朗讀文字送往該服務，需有效金鑰。</small></p>
++<p><small>華語朗讀使用瀏覽器聲音。台語在本機使用 MMS 模型合成，無需 API 金鑰。安裝時下載模型，日後合成不連網；模型限非商業用途。</small></p>
+ <h2>建議逐一測試</h2><table><thead><tr><th>項目</th><th>要確認的內容</th></tr></thead><tbody>
+ <tr><td>否定詞</td><td>「沒有跌倒」「不會麻」有沒有變成相反意思。</td></tr>
+ <tr><td>左右與數字</td><td>右膝、左腳、三天、年齡、電話等須逐字確認。</td></tr>
+@@ -39,7 +41,7 @@
+   $("metrics").textContent = (score ? `字元錯誤率 CER：${score.percent}%（編輯距離 ${score.errors}／參考 ${score.characters} 字）\n` : "請先填預期文字。\n") + "CER 只比較文字，不能代表醫療內容正確率或台語發音品質。\n" + JSON.stringify(metadata,null,2);
+ }
+ function buttons(recording, busy) { $("record").disabled=recording||busy; $("stop").disabled=!recording; $("cancel").disabled=!recording&&!busy; }
+-function cancel() { epoch++; recognition?.abort(); recognition=null; uploadController?.abort(); uploadController=null; SpeechEngine.cancel(); buttons(false,false); }
++function cancel() { window.dispatchEvent(new Event("local-audio-stop")); epoch++; recognition?.abort(); recognition=null; uploadController?.abort(); uploadController=null; SpeechEngine.cancel(); buttons(false,false); }
+ $("language").onchange=()=>{cancel();SpeechEngine.setLanguage($("language").value);$("feedback").textContent="";};
+ $("statusButton").onclick=async()=>{try{$("status").textContent=JSON.stringify(await SpeechEngine.status(),null,2);}catch(e){$("status").textContent=e.message;}};
+ $("record").onclick=()=>{
+@@ -66,8 +68,21 @@
+   }catch(e){if(id===epoch)$("feedback").textContent=e.name==="AbortError"?"辨識逾時，請稍後再試。":e.message;}
+   finally{clearTimeout(timer);if(id===epoch){buttons(false,false);uploadController=null;}}
+ };
+-$("play").onclick=()=>{cancel();SpeechEngine.speak($("result").value||$("reference").value,$("language").value);};
+-$("silence").onclick=()=>SpeechEngine.cancel();
++$("play").onclick=async()=>{
++  cancel(); const text=$("result").value||$("reference").value;
++  if($("language").value!=="taigi"||$("format").value==="hanzi"){SpeechEngine.speak(text,$("language").value);return;}
++  const id=epoch;uploadController=new AbortController();$("feedback").textContent="正在本機合成白話字…";
++  try{
++    const response=await fetch("/api/speech/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,lang:"taigi",text_format:"poj"}),signal:uploadController.signal});
++    if(!response.ok){const data=await response.json();throw new Error(data.message||"合成失敗");}
++    const blob=await response.blob();if(id!==epoch)return;
++    const url=URL.createObjectURL(blob), player=new Audio(url);
++    const stop=()=>{player.pause();URL.revokeObjectURL(url);window.removeEventListener("local-audio-stop",stop);};
++    window.addEventListener("local-audio-stop",stop,{once:true});player.onended=stop;player.onerror=stop;
++    await player.play();$("feedback").textContent="請確認台語發音。";
++  }catch(e){if(id===epoch)$("feedback").textContent=e.message;}
++};
++$("silence").onclick=()=>{cancel();$("feedback").textContent="已停止播放。";};
+ window.addEventListener("speech-feedback",e=>$("feedback").textContent=e.detail.message||"");
+ window.addEventListener("taigi-asr-status",e=>{if(e.detail.busy)$("feedback").textContent="正在辨識，首次使用可能需要下載模型。";});
+ window.addEventListener("pagehide",cancel);

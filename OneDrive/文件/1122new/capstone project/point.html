@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>指出不舒服的地方</title>
+  <meta name="theme-color" content="#2563eb">
+  <style>
+    :root { --brand: #2563eb; --ink: #0f172a; --mute: #64748b; --bg: #f2f4f8; --red: #ef4444; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; min-height: 100%; }
+    body { font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); -webkit-tap-highlight-color: transparent; }
+    .page { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 20px); }
+    .topbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .back { border: none; background: none; color: var(--brand); font-size: 16px; font-weight: 700; padding: 6px 2px; cursor: pointer; text-decoration: none; }
+    h1 { font-size: 20px; margin: 0; flex: 1; }
+    .lead { margin: 0 2px 12px; color: #334155; font-size: 15px; line-height: 1.6; }
+    .stage { position: relative; width: 100%; aspect-ratio: 3 / 4; background: #0b1220; border-radius: 22px; overflow: hidden; }
+    .mirror { transform: scaleX(-1); }
+    .stage video, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .placeholder { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #cbd5e1; padding: 24px; font-size: 15px; line-height: 1.7; }
+    .placeholder .big { font-size: 54px; margin-bottom: 6px; }
+    .live { position: absolute; left: 12px; right: 12px; top: 12px; display: flex; justify-content: center; pointer-events: none; }
+    .live-pill { background: rgba(15,23,42,.66); color: #fff; border-radius: 999px; padding: 10px 18px; font-size: 18px; font-weight: 800;
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: flex; align-items: center; gap: 10px; }
+    .ring { width: 26px; height: 26px; }
+    .hint { position: absolute; left: 12px; right: 12px; bottom: 12px; background: rgba(15,23,42,.66); color: #fff; border-radius: 14px; padding: 10px 14px;
+      font-size: 14px; line-height: 1.5; white-space: pre-line; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+    .hint.warn { background: rgba(217,119,6,.88); }
+    .result { position: absolute; inset: auto 12px 12px 12px; background: #fff; border-radius: 18px; padding: 16px; box-shadow: 0 12px 30px rgba(0,0,0,.25); }
+    .result-title { font-size: 14px; color: var(--mute); font-weight: 700; }
+    .result-part { font-size: 30px; font-weight: 900; margin: 2px 0 12px; color: var(--red); }
+    .result-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn { border: none; border-radius: 14px; min-height: 50px; font-size: 16px; font-weight: 800; cursor: pointer; }
+    .btn.primary { background: var(--brand); color: #fff; }
+    .btn.ghost { background: #f1f5f9; color: #334155; }
+    .btn:active { transform: scale(.98); }
+    .controls { margin-top: 12px; display: grid; grid-template-columns: 1fr; gap: 8px; }
+    .tips { background: #fff; border-radius: 16px; padding: 14px 16px; margin-top: 12px; font-size: 14px; line-height: 1.7; color: #334155; }
+    .tips b { color: var(--ink); }
+    .note { color: var(--mute); font-size: 12px; line-height: 1.6; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="topbar">
+      <a class="back" id="backBtn" href="./">‹ 返回</a>
+      <h1>指出不舒服的地方</h1>
+    </div>
+    <p class="lead">站在鏡頭前，<b>用食指指著（或摸著）會痛的地方</b>，停 1 秒，AI 就會判斷是哪個部位。</p>
+
+    <div class="stage">
+      <div class="mirror" id="mirrorBox" style="position:absolute;inset:0">
+        <video id="video" playsinline muted></video>
+        <canvas id="canvas"></canvas>
+      </div>
+      <div id="photoBox" hidden style="position:absolute;inset:0"><canvas id="photoCanvas" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain"></canvas></div>
+      <div class="placeholder" id="placeholder"><div><div class="big">👉</div>按下方「開啟鏡頭」<br>把手機放穩、站遠一點，讓身體入鏡</div></div>
+      <div class="live" id="live" hidden>
+        <div class="live-pill"><svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="5"/>
+          <circle id="ringArc" cx="18" cy="18" r="15" fill="none" stroke="#f87171" stroke-width="5" stroke-linecap="round" stroke-dasharray="94.25" stroke-dashoffset="94.25" transform="rotate(-90 18 18)"/></svg>
+          <span id="liveText">請指出痛的地方</span></div>
+      </div>
+      <div class="hint" id="hint" hidden></div>
+      <div class="result" id="result" hidden>
+        <div class="result-title">AI 判斷您指的是</div>
+        <div class="result-part" id="resultPart">右膝蓋</div>
+        <div class="result-actions">
+          <button class="btn ghost" id="retryBtn" type="button">重新指</button>
+          <button class="btn primary" id="okBtn" type="button">對，就是這裡</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn primary" id="startBtn" type="button">開啟鏡頭</button>
+      <button class="btn ghost" id="photoBtn" type="button" style="background:#fff;border:1px solid #cbd5e1">📷 沒有鏡頭？上傳照片辨識</button>
+      <input id="photoInput" type="file" accept="image/*" hidden>
+    </div>
+
+    <div class="tips">
+      <b>小技巧</b><br>
+      ・量膝蓋、腳踝時，請退後到<b>全身入鏡</b>。<br>
+      ・腰背痛：把手放在<b>腰的側邊</b>即可。<br>
+      ・指不準也沒關係，下一頁還可以修改。
+    </div>
+    <p class="note">影像（含上傳的照片）只在您的裝置上用 Google MediaPipe 姿勢辨識處理，不會上傳。判斷結果僅作為問診起點，不是診斷。</p>
+  </div>
+
+  <script type="module">
+    const MP_VERSION = "0.10.14";
+    const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
+    const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+    const HOLD_MS = 1100;
+
+    // ---------- 判斷「食指指到哪裡」（純計算，方便測試）----------
+    // MediaPipe 姿勢點：0 鼻、11/12 肩、13/14 肘、15/16 腕、19/20 食指、23/24 髖、25/26 膝、27/28 踝（左右是本人的左右）
+    const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    function targetsOf(L) {
+      const sh = mid(L[11], L[12]), hp = mid(L[23], L[24]);
+      return [
+        { id: "neck", part: "頸椎", name: "脖子", say: "脖子痛", p: lerp(sh, L[0], 0.3), lms: [11, 12] },
+        { id: "lsh", part: "肩關節", name: "左肩膀", say: "左肩膀痛", p: L[11], lms: [11] },
+        { id: "rsh", part: "肩關節", name: "右肩膀", say: "右肩膀痛", p: L[12], lms: [12] },
+        { id: "lel", part: "肘腕", name: "左手肘", say: "左手肘痛", p: L[13], lms: [13], arm: "L" },
+        { id: "rel", part: "肘腕", name: "右手肘", say: "右手肘痛", p: L[14], lms: [14], arm: "R" },
+        { id: "lwr", part: "肘腕", name: "左手腕", say: "左手腕痛", p: L[15], lms: [15], arm: "L" },
+        { id: "rwr", part: "肘腕", name: "右手腕", say: "右手腕痛", p: L[16], lms: [16], arm: "R" },
+        { id: "waist", part: "腰椎", name: "腰", say: "腰痛", p: lerp(hp, sh, 0.28), lms: [23, 24] },
+        { id: "lwaist", part: "腰椎", name: "腰（左側）", say: "左邊腰痛", p: lerp(L[23], L[11], 0.25), lms: [23] },
+        { id: "rwaist", part: "腰椎", name: "腰（右側）", say: "右邊腰痛", p: lerp(L[24], L[12], 0.25), lms: [24] },
+        { id: "lhip", part: "髖關節", name: "左髖部", say: "左邊髖部痛", p: L[23], lms: [23] },
+        { id: "rhip", part: "髖關節", name: "右髖部", say: "右邊髖部痛", p: L[24], lms: [24] },
+        { id: "lkn", part: "膝關節", name: "左膝蓋", say: "左膝蓋痛", p: L[25], lms: [25] },
+        { id: "rkn", part: "膝關節", name: "右膝蓋", say: "右膝蓋痛", p: L[26], lms: [26] },
+        { id: "lan", part: "足踝", name: "左腳踝", say: "左腳踝痛", p: L[27], lms: [27] },
+        { id: "ran", part: "足踝", name: "右腳踝", say: "右腳踝痛", p: L[28], lms: [28] },
+      ];
+    }
+    function angle(a, b, c, w, h) {
+      const v1 = [(a.x - b.x) * w, (a.y - b.y) * h], v2 = [(c.x - b.x) * w, (c.y - b.y) * h];
+      const n = Math.hypot(...v1) * Math.hypot(...v2); if (!n) return 180;
+      return Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / n))) * 180 / Math.PI;
+    }
+    const vis = (p) => (p && (p.visibility ?? 1)) || 0;
+    function classifyPointing(L, w, h) {
+      if (!L || L.length < 29) return null;
+      const P = (p) => ({ x: p.x * w, y: p.y * h });
+      const shW = Math.hypot((L[11].x - L[12].x) * w, (L[11].y - L[12].y) * h) || w * 0.2;
+      const hands = [
+        { arm: "L", tip: 19, wrist: 15, elbow: 13, shoulder: 11, hip: 23 },
+        { arm: "R", tip: 20, wrist: 16, elbow: 14, shoulder: 12, hip: 24 },
+      ];
+      let best = null;
+      for (const hd of hands) {
+        if (vis(L[hd.tip]) < 0.5) continue;
+        // 手自然垂在身體旁邊（手臂打直、指尖在自己髖部旁）＝沒有在指，不算
+        const straight = angle(L[hd.shoulder], L[hd.elbow], L[hd.wrist], w, h) > 155;
+        const tip = P(L[hd.tip]);
+        const nearOwnHipSide = Math.hypot(tip.x - P(L[hd.hip]).x, tip.y - P(L[hd.hip]).y) < shW * 0.9 && tip.y > P(L[hd.hip]).y - shW * 0.2;
+        if (straight && nearOwnHipSide) continue;
+        for (const t of targetsOf(L)) {
+          if (t.arm === hd.arm) continue; // 不能用同一隻手指自己的手肘、手腕
+          if (t.lms.some((i) => vis(L[i]) < 0.45)) continue;
+          const d = Math.hypot(tip.x - t.p.x * w, tip.y - t.p.y * h) / shW;
+          if (!best || d < best.d) best = { ...t, d, arm: hd.arm };
+        }
+      }
+      return best && best.d < 0.55 ? best : null;
+    }
+    window.__point = { classifyPointing };
+
+    // ---------- 畫面與鏡頭 ----------
+    const $ = (id) => document.getElementById(id);
+    const video = $("video"), canvas = $("canvas"), ctx = canvas.getContext("2d");
+    const params = new URLSearchParams(location.search);
+    const EMBED = params.get("embed") === "1" && window.parent !== window;
+    let landmarker = null, stream = null, running = false, lastT = -1;
+    let cand = null, candSince = 0, locked = null;
+
+    function setHint(t, warn = false) { $("hint").hidden = !t; $("hint").textContent = t || ""; $("hint").classList.toggle("warn", warn); }
+    function setRing(frac) { $("ringArc").setAttribute("stroke-dashoffset", String(94.25 * (1 - Math.max(0, Math.min(1, frac))))); }
+    function say(text) { try { const u = new SpeechSynthesisUtterance(text); u.lang = "zh-TW"; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {} }
+    function stopCam() { running = false; stream?.getTracks().forEach((t) => t.stop()); stream = null; }
+    function close(result) {
+      stopCam();
+      if (EMBED) window.parent.postMessage(result ? { type: "point-result", ...result } : { type: "point-close" }, "*");
+      else location.href = "./";
+    }
+    $("backBtn").onclick = (e) => { e.preventDefault(); close(null); };
+    if (EMBED) $("backBtn").textContent = "‹ 回到人體圖";
+
+    // ---------- 鏡頭錯誤 → 依裝置給正確提示 ----------
+    const UA = navigator.userAgent;
+    const DEV = /iPhone|iPad|iPod/i.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ? "ios"
+      : /Android/i.test(UA) ? "android" : "desktop";
+    const BROWSER = /Edg\//.test(UA) ? "Edge" : /Chrome\//.test(UA) ? "Chrome" : /Firefox\//.test(UA) ? "Firefox" : /Safari\//.test(UA) ? "Safari" : "瀏覽器";
+    async function hasCamera() {
+      try { const ds = await navigator.mediaDevices.enumerateDevices(); return ds.some((d) => d.kind === "videoinput"); } catch { return true; }
+    }
+    function insecureHint() {
+      const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+      if (DEV === "desktop") return isLocal ? "此瀏覽器不支援鏡頭，請改用 Chrome 或 Edge 開啟。"
+        : `目前網址是 http://${location.host}，瀏覽器只允許 https 或 localhost 使用鏡頭。\n電腦請改開 http://127.0.0.1:8000${location.pathname}，手機請用 ngrok 的 https 網址。`;
+      return "手機需要用 https 網址（例如 ngrok）開啟才能使用鏡頭。";
+    }
+    function camErrorHint(e) {
+      const n = (e && e.name) || "";
+      if (n === "NotAllowedError" || n === "PermissionDeniedError" || n === "SecurityError") {
+        if (DEV === "ios") return "沒有鏡頭權限：請到 iPhone「設定 → Safari → 相機」改成「允許」（或點網址列「大小」圖示 → 網站設定 → 相機），再重新整理。";
+        if (DEV === "android") return `沒有鏡頭權限：點網址列左邊的鎖頭／設定圖示 → 權限 → 相機 → 允許，再重新整理。\n若仍不行：手機「設定 → 應用程式 → ${BROWSER} → 權限 → 相機」改成允許。`;
+        return `沒有鏡頭權限，請依序檢查：\n① 點網址列左邊的鎖頭（或「網站資訊」）圖示 → 相機改成「允許」→ 重新整理。\n② Windows「設定 → 隱私權與安全性 → 相機」：開啟「相機存取」與「讓應用程式存取相機」，並允許桌面應用程式（${BROWSER}）。\n③ 筆電若有鏡頭實體開關／F 鍵鏡頭鍵或滑蓋，請打開。`;
+      }
+      if (n === "NotFoundError" || n === "DevicesNotFoundError" || n === "OverconstrainedError")
+        return DEV === "desktop" ? "這台電腦沒有偵測到鏡頭（或已被停用）。請接上 USB 鏡頭，或改用下方「上傳照片」。" : "找不到可用的鏡頭，請改用下方「上傳照片」。";
+      if (n === "NotReadableError" || n === "TrackStartError" || n === "AbortError")
+        return DEV === "desktop" ? "鏡頭被其他程式占用（Teams、LINE、Zoom、相機 App 或其他分頁）。請關閉它們後再按一次「開啟鏡頭」。" : "鏡頭被其他 App 占用，請關閉其他使用相機的 App 後再試。";
+      return `無法開啟鏡頭（${n || "未知錯誤"}），請重新整理後再試，或改用下方「上傳照片」。`;
+    }
+
+    async function loadModel() {
+      if (landmarker) return;
+      setHint("正在下載姿勢辨識模型（第一次約 5–10 秒）…");
+      const { PoseLandmarker, FilesetResolver } = await import(`${MP_BASE}/vision_bundle.mjs`);
+      const fileset = await FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`);
+      const opts = (delegate) => ({ baseOptions: { modelAssetPath: MODEL_URL, delegate }, runningMode: "VIDEO", numPoses: 1 });
+      try { landmarker = await PoseLandmarker.createFromOptions(fileset, opts("GPU")); }
+      catch { landmarker = await PoseLandmarker.createFromOptions(fileset, opts("CPU")); }
+    }
+
+    function draw(L, w, h, target) {
+      ctx.clearRect(0, 0, w, h);
+      const P = (i) => [L[i].x * w, L[i].y * h];
+      ctx.lineWidth = Math.max(2, w / 240); ctx.strokeStyle = "rgba(255,255,255,.45)"; ctx.lineCap = "round";
+      for (const [a, b] of [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]]) {
+        if (vis(L[a]) < .4 || vis(L[b]) < .4) continue; ctx.beginPath(); ctx.moveTo(...P(a)); ctx.lineTo(...P(b)); ctx.stroke();
+      }
+      // 所有可以指的部位：小白點
+      for (const t of targetsOf(L)) { if (t.lms.some((i) => vis(L[i]) < .45)) continue; ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.beginPath(); ctx.arc(t.p.x * w, t.p.y * h, Math.max(4, w / 120), 0, Math.PI * 2); ctx.fill(); }
+      // 指尖：藍點
+      for (const i of [19, 20]) { if (vis(L[i]) < .5) continue; ctx.fillStyle = "#60a5fa"; ctx.beginPath(); ctx.arc(...P(i), Math.max(6, w / 80), 0, Math.PI * 2); ctx.fill(); }
+      // 指到的部位：紅色光圈
+      if (target) {
+        const x = target.p.x * w, y = target.p.y * h, r = Math.max(18, w / 18);
+        ctx.fillStyle = "rgba(239,68,68,.28)"; ctx.beginPath(); ctx.arc(x, y, r * 1.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#ef4444"; ctx.lineWidth = Math.max(3, w / 120); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+
+    function loop() {
+      if (!running) return;
+      const w = video.videoWidth, h = video.videoHeight;
+      if (w && h && video.currentTime !== lastT && !locked) {
+        lastT = video.currentTime;
+        if (canvas.width !== w) { canvas.width = w; canvas.height = h; }
+        const L = landmarker.detectForVideo(video, performance.now()).landmarks?.[0];
+        if (!L) { ctx.clearRect(0, 0, w, h); cand = null; setRing(0); $("liveText").textContent = "請站到鏡頭前"; setHint("畫面中找不到人，請退後一點、讓身體入鏡。", true); }
+        else {
+          setHint("");
+          const t = classifyPointing(L, w, h);
+          draw(L, w, h, t);
+          const now = performance.now();
+          if (!t) { cand = null; setRing(0); $("liveText").textContent = "請用食指指著痛的地方"; }
+          else {
+            if (!cand || cand.id !== t.id) { cand = t; candSince = now; }
+            const frac = (now - candSince) / HOLD_MS;
+            setRing(frac); $("liveText").textContent = `${t.name}？停住不要動…`;
+            if (frac >= 1) {
+              locked = cand; setRing(1);
+              $("resultPart").textContent = locked.name; $("result").hidden = false; $("live").hidden = true;
+              say(`您指的是${locked.name}，對嗎？`);
+            }
+          }
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+
+    $("startBtn").onclick = async () => {
+      if (running) { stopCam(); $("placeholder").hidden = false; $("live").hidden = true; setHint(""); $("startBtn").textContent = "開啟鏡頭"; return; }
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) { setHint(insecureHint(), true); return; }
+      if (!(await hasCamera())) { setHint(camErrorHint({ name: "NotFoundError" }), true); return; }
+      const btn = $("startBtn"); btn.disabled = true; btn.textContent = "準備中…";
+      let step = "cam";
+      try {
+        $("placeholder").hidden = true; $("photoBox").hidden = true; $("mirrorBox").hidden = false; $("result").hidden = true;
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 960 } }, audio: false });
+        video.srcObject = stream; await video.play();
+        step = "model"; await loadModel();
+        running = true; locked = null; cand = null; $("live").hidden = false; setHint("");
+        btn.textContent = "關閉鏡頭"; say("請用手指，指著不舒服的地方，停一下");
+        loop();
+      } catch (e) {
+        console.error(e); stopCam(); $("placeholder").hidden = false;
+        setHint(step === "cam" ? camErrorHint(e) : "姿勢辨識模型下載失敗，請確認網路正常後再試一次。", true);
+        btn.textContent = "開啟鏡頭";
+      } finally { btn.disabled = false; }
+    };
+
+    // ---------- 備案：上傳照片辨識 ----------
+    let imgLandmarker = null;
+    async function loadImageModel() {
+      if (imgLandmarker) return;
+      setHint("正在下載姿勢辨識模型（第一次約 5–10 秒）…");
+      const { PoseLandmarker, FilesetResolver } = await import(`${MP_BASE}/vision_bundle.mjs`);
+      const fileset = await FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`);
+      const opts = (delegate) => ({ baseOptions: { modelAssetPath: MODEL_URL, delegate }, runningMode: "IMAGE", numPoses: 1 });
+      try { imgLandmarker = await PoseLandmarker.createFromOptions(fileset, opts("GPU")); }
+      catch { imgLandmarker = await PoseLandmarker.createFromOptions(fileset, opts("CPU")); }
+    }
+    $("photoBtn").onclick = () => $("photoInput").click();
+    $("photoInput").onchange = async (ev) => {
+      const file = ev.target.files?.[0]; ev.target.value = "";
+      if (!file) return;
+      if (running) { stopCam(); $("startBtn").textContent = "開啟鏡頭"; }
+      $("live").hidden = true; $("result").hidden = true; locked = null;
+      const img = new Image(); const url = URL.createObjectURL(file);
+      try {
+        await new Promise((ok, bad) => { img.onload = ok; img.onerror = bad; img.src = url; });
+        $("placeholder").hidden = true; $("mirrorBox").hidden = true; $("photoBox").hidden = false;
+        const pc = $("photoCanvas"), w = img.naturalWidth, h = img.naturalHeight;
+        pc.width = w; pc.height = h; const pctx = pc.getContext("2d"); pctx.drawImage(img, 0, 0);
+        await loadImageModel();
+        const L = imgLandmarker.detect(img).landmarks?.[0];
+        if (!L) { setHint("照片中找不到人，請拍全身（或至少包含痛的部位與指著它的手），光線亮一點。", true); return; }
+        const t = classifyPointing(L, w, h);
+        canvas.width = w; canvas.height = h; draw(L, w, h, t); pctx.drawImage(canvas, 0, 0); ctx.clearRect(0, 0, w, h);
+        if (!t) { setHint("看不出手指指著哪裡。請拍一張「用食指指著痛的地方」的照片再上傳。", true); return; }
+        setHint(""); locked = t;
+        $("resultPart").textContent = t.name; $("result").hidden = false;
+        say(`您指的是${t.name}，對嗎？`);
+      } catch (e) {
+        console.error(e); setHint("照片讀取或模型下載失敗，請換一張照片或確認網路後再試。", true);
+      } finally { URL.revokeObjectURL(url); }
+    };
+    $("retryBtn").onclick = () => {
+      locked = null; cand = null; setRing(0); $("result").hidden = true;
+      if (running) $("live").hidden = false; else $("photoInput").click();
+    };
+    $("okBtn").onclick = () => { if (locked) close({ part: locked.part, name: locked.name, say: locked.say }); };
+  </script>
+</body>
+</html>

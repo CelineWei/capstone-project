@@ -1,0 +1,25 @@
+# 金鑰與密碼：絕對不要放上 GitHub
+.env
+*.env
+!.env.example
+
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Mac 系統檔、診斷與安裝紀錄（可能含部分金鑰資訊）
+.DS_Store
+diag_result*.txt
+pip_*_log.txt
+
+# 執行紀錄、虛擬環境、手動備份
+*.log
+_speech_tts_env/
+*_backup_*/
+*_backup_*.json
+
+_frontend_build/node_modules/
+_tts_prebuilt/
+_speech_models/
+dist/

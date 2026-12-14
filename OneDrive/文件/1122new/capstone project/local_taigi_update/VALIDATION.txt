@@ -1,0 +1,28 @@
+Local Taigi TTS validation (2026-11-10)
+
+31 Python tests passed, including an actual offline FastAPI -> resident worker
+-> facebook/mms-tts-nan -> WAV roundtrip, followed by a second synthesis on the
+same worker. Real CPU model weights were downloaded from the official repo at
+revision f28526a6caaf9dc55e030da83008c933f6a1978b, not mocked in that test.
+Other tests cover real WAV decoding, text conversion, protected negatives and
+sides, digit handling, unsupported characters, local errors, timeouts, scoped
+installation/restore, and original ASR function bodies remaining identical.
+11 Node tests passed for recording lifecycle, language changes, late results,
+local TTS routing (even when native nan voice exists), error reporting, cancelled
+playback callbacks, and text splitting.
+Speech check inline JS and speech_engine.js syntax passed.
+
+Generated real local_taigi_demo.wav and orthopedic_test.wav using CPU inference
+with HF_HUB_OFFLINE=1 and local_files_only=True. No Yating key or cloud synthesis
+request was used. Audio is 16 kHz mono PCM16 WAV.
+
+Not verified: user's Windows runtime, user's microphone, subjective speech
+quality or native Taiwanese pronunciation, clinical semantic correctness, and
+commercial suitability. No percentage improvement in accuracy is claimed.
+Dictionary pronunciation is not a complete Mandarin-to-Taigi translation.
+
+Only seven speech files are installed; index.html, app.py, .env, Supabase,
+booking, triage, accounts, RAG, LINE and the original backend environment are
+not edited. The installer creates its own _speech_tts_env and model directory.
+Model weights and dependency packages are downloaded on the user's computer;
+they are not redistributed inside this ZIP. License: CC-BY-NC-4.0.

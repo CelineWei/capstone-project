@@ -1,0 +1,254 @@
+{
+  "description": "Speech-only demonstration readings. POJ, lexical tones; review dialect and medical terms with a fluent Taigi speaker. Original screen text is never rewritten.",
+  "source_notes": [
+    "MOE Taiwanese dictionary: 跤頭趺 kha-thau-u (knee), 疼 thiann3 (pain), 肩胛頭 king-kah-thau (shoulder); POJ spelling used below.",
+    "Other readings are implementation examples, not a clinician-validated lexicon.",
+    "髖、啪、稍：查無教育部辭典可靠讀音，依形聲字（寬 khoan）與口語習慣暫定，未經台語專家確認，請審閱。"
+  ],
+  "entries": [
+    {
+      "text": "膝蓋",
+      "poj": "kha-thâu-u"
+    },
+    {
+      "text": "膝關節",
+      "poj": "kha-thâu-u koan-chat"
+    },
+    {
+      "text": "肩膀",
+      "poj": "keng-kah-thâu"
+    },
+    {
+      "text": "疼痛",
+      "poj": "thiàn"
+    },
+    {
+      "text": "痛",
+      "poj": "thiàn"
+    },
+    {
+      "text": "右腳",
+      "poj": "chiàn-kha"
+    },
+    {
+      "text": "左腳",
+      "poj": "tò-kha"
+    },
+    {
+      "text": "右手",
+      "poj": "chiàn-chhiú"
+    },
+    {
+      "text": "左手",
+      "poj": "tò-chhiú"
+    },
+    {
+      "text": "右",
+      "poj": "chiàn"
+    },
+    {
+      "text": "左",
+      "poj": "tò"
+    },
+    {
+      "text": "腳",
+      "poj": "kha"
+    },
+    {
+      "text": "手肘",
+      "poj": "chhiú-koái"
+    },
+    {
+      "text": "手腕",
+      "poj": "chhiú-oán"
+    },
+    {
+      "text": "沒有",
+      "poj": "bô"
+    },
+    {
+      "text": "不會",
+      "poj": "bē"
+    },
+    {
+      "text": "跌倒",
+      "poj": "poa̍h-tó"
+    },
+    {
+      "text": "哪裡",
+      "poj": "tó-ūi"
+    },
+    {
+      "text": "你好",
+      "poj": "lí-hó"
+    },
+    {
+      "text": "謝謝",
+      "poj": "to-siā"
+    },
+    {
+      "text": "今天",
+      "poj": "kin-á-ji̍t"
+    },
+    {
+      "text": "明天",
+      "poj": "bîn-á-chài"
+    },
+    {
+      "text": "昨天",
+      "poj": "cha-hng"
+    },
+    {
+      "text": "天",
+      "poj": "kang"
+    },
+    {
+      "text": "您好",
+      "poj": "lí-hó"
+    },
+    {
+      "text": "您",
+      "poj": "lí"
+    },
+    {
+      "text": "右手臂",
+      "poj": "chiàn-chhiú-pì"
+    },
+    {
+      "text": "左手臂",
+      "poj": "tò-chhiú-pì"
+    },
+    {
+      "text": "手臂",
+      "poj": "chhiú-pì"
+    },
+    {
+      "text": "上臂",
+      "poj": "chhiú-kóo"
+    },
+    {
+      "text": "臂",
+      "poj": "pì"
+    },
+    {
+      "text": "為什麼",
+      "poj": "ūi-sián-mih"
+    },
+    {
+      "text": "什麼",
+      "poj": "sián-mih"
+    },
+    {
+      "text": "什麽",
+      "poj": "sián-mih"
+    },
+    {
+      "text": "甚麼",
+      "poj": "sián-mih"
+    },
+    {
+      "text": "怎麼",
+      "poj": "án-chóan"
+    },
+    {
+      "text": "吃藥",
+      "poj": "chia̍h-io̍h"
+    },
+    {
+      "text": "吃飯",
+      "poj": "chia̍h-pn̄g"
+    },
+    {
+      "text": "吃",
+      "poj": "chia̍h"
+    },
+    {
+      "text": "嗎",
+      "poj": "bô"
+    },
+    {
+      "text": "很",
+      "poj": "chin"
+    },
+    {
+      "text": "哪些",
+      "poj": "tó-kuí-ê"
+    },
+    {
+      "text": "一些",
+      "poj": "chi̍t-kóa"
+    },
+    {
+      "text": "這些",
+      "poj": "chit-kóa"
+    },
+    {
+      "text": "那些",
+      "poj": "hit-kóa"
+    },
+    {
+      "text": "些",
+      "poj": "kóa"
+    },
+    {
+      "text": "躺",
+      "poj": "tó"
+    },
+    {
+      "text": "脖子",
+      "poj": "ām-kún"
+    },
+    {
+      "text": "臀部",
+      "poj": "kha-chhng"
+    },
+    {
+      "text": "瘀青",
+      "poj": "o͘-chhen"
+    },
+    {
+      "text": "右腳踝",
+      "poj": "chiàn kha-ba̍k"
+    },
+    {
+      "text": "左腳踝",
+      "poj": "tò kha-ba̍k"
+    },
+    {
+      "text": "腳踝",
+      "poj": "kha-ba̍k"
+    },
+    {
+      "text": "足踝",
+      "poj": "kha-ba̍k"
+    },
+    {
+      "text": "踝關節",
+      "poj": "kha-ba̍k koan-chat"
+    },
+    {
+      "text": "踝",
+      "poj": "kha-ba̍k"
+    },
+    {
+      "text": "髖關節",
+      "poj": "khoan koan-chat"
+    },
+    {
+      "text": "髖",
+      "poj": "khoan"
+    },
+    {
+      "text": "啪",
+      "poj": "phah"
+    },
+    {
+      "text": "稍後",
+      "poj": "sió-tán"
+    },
+    {
+      "text": "稍",
+      "poj": "sió"
+    }
+  ]
+}

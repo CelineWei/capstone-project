@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>語音辨識測試｜醫語搞定</title>
+  <style>
+    :root { --brand: #2563eb; --ink: #0f172a; --ink2: #334155; --mute: #64748b; --line: #e2e8f0; --bg: #f4f7fb; --green: #15803d; --red: #b91c1c; --amber: #b45309; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
+    a.back { color: var(--brand); font-weight: 700; text-decoration: none; font-size: 14px; }
+    h1 { margin: 10px 0 4px; font-size: 24px; }
+    .sub { color: var(--mute); font-size: 14px; line-height: 1.6; margin: 0 0 14px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 14px 0; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+    .card .k { font-size: 12.5px; color: var(--mute); font-weight: 800; }
+    .card .v { font-size: 26px; font-weight: 900; margin-top: 2px; }
+    .card .v small { font-size: 13px; color: var(--mute); font-weight: 700; }
+    .good { color: var(--green); } .bad { color: var(--red); }
+    .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0 12px; }
+    .btn { border: none; background: var(--brand); color: #fff; font: inherit; font-weight: 800; font-size: 14px; padding: 9px 14px; border-radius: 10px; cursor: pointer; }
+    .btn.ghost { background: #fff; color: var(--brand); border: 1px solid #c7d7f2; }
+    .btn.rec { background: #dc2626; }
+    .btn:disabled { opacity: .5; cursor: default; }
+    select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; }
+    .warn { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: 12px; padding: 10px 12px; font-size: 14px; margin: 10px 0; }
+    table { width: 100%; border-collapse: separate; border-spacing: 0 8px; }
+    th { text-align: left; font-size: 12.5px; color: var(--mute); padding: 0 10px; }
+    td { background: #fff; padding: 10px; vertical-align: top; font-size: 14.5px; line-height: 1.55; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    td:first-child { border-left: 1px solid var(--line); border-radius: 12px 0 0 12px; width: 36px; color: var(--mute); font-weight: 800; }
+    td:last-child { border-right: 1px solid var(--line); border-radius: 0 12px 12px 0; }
+    .ref { font-weight: 800; } .kw { margin-top: 3px; }
+    .tag { display: inline-block; font-size: 11.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; margin: 2px 3px 0 0; }
+    .tag.ok { background: #dcfce7; color: var(--green); } .tag.ng { background: #fee2e2; color: var(--red); }
+    .heard { color: var(--ink2); } .fixed { color: var(--brand); font-weight: 700; }
+    .muted { color: #94a3b8; }
+    .cer { font-weight: 900; white-space: nowrap; }
+    .manual { width: 100%; margin-top: 6px; font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px dashed #cbd5e1; }
+    @media (max-width: 760px) {
+      thead { display: none; } table, tbody, tr, td { display: block; width: 100%; }
+      tr { background: #fff; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; padding: 6px 0; }
+      td, td:first-child, td:last-child { border: none; border-radius: 0; padding: 4px 12px; width: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a class="back" href="/staff">← 回後台首頁</a>
+    <h1>🎙️ 語音辨識準確率測試</h1>
+    <p class="sub">請測試者逐句按「🎙 唸這句」，照著畫面上的句子唸一次。系統會記錄瀏覽器聽到的原始文字，再套用病患端同一套「醫療用語修正」，
+      算出修正前後的<b>字元錯誤率（CER）</b>與<b>關鍵醫療詞正確率</b>。結果可匯出 CSV 放進專題報告。<br>勾選「提供給系統學習」時，被聽錯的詞會變成候選修正規則，由診所人員在「審核學習到的規則」確認後生效。<br>
+      建議每位測試者用自己的手機各測一輪，並記錄年齡層、口音、環境（安靜／門診吵雜）。</p>
+    <div id="support"></div>
+    <div class="bar">
+      <label>測試情境：<select id="env"><option>安靜環境</option><option>有背景噪音</option><option>長輩（60 歲以上）</option><option>台灣國語／台語腔</option></select></label>
+      <label style="font-size:14px"><input type="checkbox" id="learn" checked /> 測試結果提供給系統學習</label>
+      <button class="btn ghost" id="exportBtn">⬇️ 匯出 CSV</button>
+      <a class="btn ghost" href="/api/admin/asr" style="text-decoration:none">🧠 審核學習到的規則</a>
+      <button class="btn ghost" id="resetBtn">清除結果</button>
+    </div>
+    <div class="cards" id="cards"></div>
+    <table>
+      <thead><tr><th>#</th><th>要唸的句子／關鍵詞</th><th>辨識結果</th><th>錯誤率</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <script>
+    // 測試句：涵蓋部位、症狀、時間、數字、病史、常被聽錯的醫療詞，以及口語說法
+    const SENTENCES = [
+      ["我的膝蓋痛了兩個禮拜", ["膝蓋", "兩個禮拜"]],
+      ["右邊肩膀抬不起來，晚上睡覺會痛", ["肩膀", "睡覺"]],
+      ["我好像是五十肩", ["五十肩"]],
+      ["腰痛到腳麻，坐骨神經痛", ["腰痛", "腳麻", "坐骨神經痛"]],
+      ["醫生說我有椎間盤突出", ["椎間盤突出"]],
+      ["手腕很痠，大拇指附近會痛，是不是媽媽手", ["手腕", "大拇指", "媽媽手"]],
+      ["手指卡住伸不直，板機指", ["手指", "板機指"]],
+      ["打網球之後手肘外側痛，網球肘", ["手肘", "網球肘"]],
+      ["早上起床第一步腳跟很痛，足底筋膜炎", ["腳跟", "足底筋膜炎"]],
+      ["昨天打球腳踝扭傷，腫起來而且有瘀青", ["腳踝", "扭傷", "腫起來", "瘀青"]],
+      ["半夜手會麻，可能是腕隧道症候群", ["麻", "腕隧道症候群"]],
+      ["脖子很僵硬，可能是落枕", ["脖子", "僵硬", "落枕"]],
+      ["搬東西閃到腰，彎腰會痛", ["閃到腰", "彎腰"]],
+      ["疼痛大概七分", ["七分"]],
+      ["我有骨質疏鬆，去年跌倒過", ["骨質疏鬆", "跌倒"]],
+      ["我有糖尿病跟高血壓，有在吃抗凝血劑", ["糖尿病", "高血壓", "抗凝血劑"]],
+      ["之前做過復健，也打過玻尿酸", ["復健", "玻尿酸"]],
+      ["膝蓋退化性關節炎，上下樓梯很痛", ["退化性關節炎", "上下樓梯"]],
+      ["我生日是民國五十年三月五號", ["五十年", "三月"]],
+      ["我要掛劉醫師下禮拜二下午", ["劉醫師", "下禮拜二", "下午"]],
+    ];
+
+    // ── 病患端同一套修正表：直接從 index.html 讀出 ASR 區塊，保證測的就是正式版本
+    let correct = (t) => t, pickBest = null, tableSize = 0, learnedSize = 0;
+    async function loadAsr() {
+      try {
+        const html = await (await fetch(location.protocol === "file:" ? "index.html" : "/", { cache: "no-store" })).text();
+        const m = html.match(/\/\/ ===ASR_START===([\s\S]*?)\/\/ ===ASR_END===/);
+        if (!m) throw new Error("找不到修正表");
+        const api = new Function(`${m[1]}; return { correctMedicalTerms, pickBestTranscript, setLearnedCorrections, n: ASR_CORRECTIONS.length };`)();
+        correct = api.correctMedicalTerms; pickBest = api.pickBestTranscript; tableSize = api.n;
+        try {   // 也套用診所核准過的學習規則，跟病患端一致
+          const d = await (await fetch("/api/asr/rules", { cache: "no-store" })).json();
+          if (d.status === "success") { api.setLearnedCorrections(d.rules); learnedSize = d.rules.length; }
+        } catch (e) {}
+      } catch (e) { document.getElementById("support").innerHTML = `<div class="warn">讀不到病患端的修正表（${e.message}），以下只計算原始辨識結果。</div>`; }
+    }
+
+    // 字元錯誤率：編輯距離 ÷ 參考句長度（去掉標點與空白，國字數字先統一）
+    const clean = (s) => String(s || "").replace(/[\s，。、！？,.!?；;：:「」]/g, "");
+    function cer(ref, hyp) {
+      const a = [...clean(ref)], b = [...clean(hyp)];
+      if (!a.length) return 0;
+      let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+      for (let i = 1; i <= a.length; i++) {
+        const cur = [i];
+        for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        prev = cur;
+      }
+      return Math.min(1, prev[b.length] / a.length);
+    }
+    const kwHit = (kws, t) => kws.map((k) => clean(t).includes(clean(k)));
+
+    const STORE = "voicetest_results_v1";
+    let results = {};
+    try { results = JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (e) { results = {}; }
+    const nowText = () => { const d = new Date(), z = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; };
+    const save = () => { try { localStorage.setItem(STORE, JSON.stringify(results)); } catch (e) {} };
+
+    // 把「聽到的」和「正確的句子」送給後端，抽出被聽錯的詞當候選規則（要診所核准才會生效）
+    function teach(i, raw) {
+      if (!document.getElementById("learn")?.checked || !raw) return;
+      fetch("/api/asr/feedback", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ heard: raw, corrected: SENTENCES[i][0], source: "test" }) }).catch(() => {});
+    }
+    function setResult(i, raw, confidence, source) {
+      const fixed = correct(raw);
+      teach(i, fixed);          // 用「修正後」的文字去學：內建規則已經修好的不用再學，只學還錯的
+      results[i] = { raw, fixed, confidence, source, env: document.getElementById("env").value, at: nowText() };
+      save(); render();
+    }
+
+    let recording = null;
+    function listen(i) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return;
+      if (recording) { recording.abort(); recording = null; render(); return; }
+      const rec = new SR();
+      rec.lang = "zh-TW"; rec.interimResults = false; rec.maxAlternatives = 5;
+      rec.onresult = (e) => {
+        const alts = e.results[0];
+        const first = alts[0];
+        // 跟病患端一樣：從候選句挑最像骨科問診的；原始＝瀏覽器第一個候選（還沒修正）
+        const best = pickBest ? pickBest(alts) : { raw: first.transcript, confidence: first.confidence };
+        results[i] = { raw: first.transcript, fixed: best.text || correct(best.raw || first.transcript), confidence: first.confidence ?? "",
+          source: "mic", env: document.getElementById("env").value, at: nowText() };
+        save(); teach(i, results[i].fixed);
+      };
+      rec.onerror = (e) => { if (e.error !== "aborted") alert("沒有聽到聲音（" + e.error + "），請再試一次。"); };
+      rec.onend = () => { recording = null; render(); };
+      recording = rec; recording.idx = i;
+      try { rec.start(); } catch (e) { recording = null; }
+      render();
+    }
+
+    function pct(x) { return `${(x * 100).toFixed(1)}<small>%</small>`; }
+    function render() {
+      const rows = SENTENCES.map(([ref, kws], i) => {
+        const r = results[i];
+        const c1 = r ? cer(ref, r.raw) : null, c2 = r ? cer(ref, r.fixed) : null;
+        const h1 = r ? kwHit(kws, r.raw) : [], h2 = r ? kwHit(kws, r.fixed) : [];
+        const rec = recording && recording.idx === i;
+        return `<tr>
+          <td>${i + 1}</td>
+          <td><div class="ref">${ref}</div><div class="kw">${kws.map((k, j) => `<span class="tag ${r ? (h2[j] ? "ok" : "ng") : ""}">${k}</span>`).join("")}</div></td>
+          <td>${r ? `<div class="heard">聽到：${r.raw || "（空白）"}</div>${r.fixed !== r.raw ? `<div class="fixed">修正後：${r.fixed}</div>` : `<div class="muted">（不需修正）</div>`}
+              <div class="muted" style="font-size:12px">${r.env}・${r.at}${r.confidence !== "" && r.confidence != null ? `・信心值 ${Number(r.confidence).toFixed(2)}` : ""}${r.source === "manual" ? "・手動輸入" : ""}</div>`
+              : `<span class="muted">尚未測試</span>`}
+            <input class="manual" data-manual="${i}" placeholder="或貼上其他辨識工具的結果，按 Enter" /></td>
+          <td class="cer">${r ? `修正前 ${(c1 * 100).toFixed(0)}%<br><span class="${c2 < c1 ? "good" : ""}">修正後 ${(c2 * 100).toFixed(0)}%</span>` : ""}</td>
+          <td><button class="btn ${rec ? "rec" : ""}" data-rec="${i}">${rec ? "■ 停止" : "🎙 唸這句"}</button></td>
+        </tr>`;
+      }).join("");
+      document.getElementById("rows").innerHTML = rows;
+      document.querySelectorAll("[data-rec]").forEach((b) => b.onclick = () => listen(+b.dataset.rec));
+      document.querySelectorAll("[data-manual]").forEach((inp) => inp.onkeydown = (e) => { if (e.key === "Enter" && inp.value.trim()) setResult(+inp.dataset.manual, inp.value.trim(), "", "manual"); });
+
+      const done = SENTENCES.map((s, i) => [s, results[i]]).filter(([, r]) => r);
+      const avg = (f) => done.length ? done.reduce((a, x) => a + f(x), 0) / done.length : 0;
+      const c1 = avg(([[ref], r]) => cer(ref, r.raw)), c2 = avg(([[ref], r]) => cer(ref, r.fixed));
+      const kwTotal = done.reduce((a, [[, kws]]) => a + kws.length, 0);
+      const k1 = kwTotal ? done.reduce((a, [[, kws], r]) => a + kwHit(kws, r.raw).filter(Boolean).length, 0) / kwTotal : 0;
+      const k2 = kwTotal ? done.reduce((a, [[, kws], r]) => a + kwHit(kws, r.fixed).filter(Boolean).length, 0) / kwTotal : 0;
+      document.getElementById("cards").innerHTML = `
+        <div class="card"><div class="k">已測句數</div><div class="v">${done.length}<small> / ${SENTENCES.length}</small></div></div>
+        <div class="card"><div class="k">字元錯誤率（修正前 → 後）</div><div class="v">${done.length ? `${pct(c1)} → <span class="${c2 < c1 ? "good" : ""}">${pct(c2)}</span>` : "—"}</div></div>
+        <div class="card"><div class="k">關鍵醫療詞正確率（修正前 → 後）</div><div class="v">${kwTotal ? `${pct(k1)} → <span class="${k2 > k1 ? "good" : ""}">${pct(k2)}</span>` : "—"}</div></div>
+        <div class="card"><div class="k">修正表</div><div class="v">${tableSize}<small> 條內建</small> ＋ ${learnedSize}<small> 條學習</small></div></div>`;
+    }
+
+    document.getElementById("exportBtn").onclick = () => {
+      const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const lines = [["#", "參考句", "關鍵詞", "情境", "原始辨識", "修正後", "CER修正前", "CER修正後", "關鍵詞命中修正前", "關鍵詞命中修正後", "信心值", "來源", "時間"].map(q).join(",")];
+      SENTENCES.forEach(([ref, kws], i) => {
+        const r = results[i]; if (!r) return;
+        lines.push([i + 1, ref, kws.join("、"), r.env, r.raw, r.fixed, cer(ref, r.raw).toFixed(3), cer(ref, r.fixed).toFixed(3),
+          `${kwHit(kws, r.raw).filter(Boolean).length}/${kws.length}`, `${kwHit(kws, r.fixed).filter(Boolean).length}/${kws.length}`, r.confidence, r.source, r.at].map(q).join(","));
+      });
+      const blob = new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `語音辨識測試_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    };
+    document.getElementById("resetBtn").onclick = () => { if (confirm("確定清除這台裝置上的測試結果？")) { results = {}; save(); render(); } };
+
+    if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) {
+      document.getElementById("support").innerHTML = `<div class="warn">這個瀏覽器不支援語音辨識（建議用 iPhone Safari 或 Chrome）。仍可在每句下方貼上辨識結果來計算。</div>`;
+    }
+    loadAsr().then(render);
+  </script>
+</body>
+</html>

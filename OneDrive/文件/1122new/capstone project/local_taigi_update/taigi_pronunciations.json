@@ -1,0 +1,105 @@
+{
+  "description": "Speech-only demonstration readings. POJ, lexical tones; review dialect and medical terms with a fluent Taigi speaker. Original screen text is never rewritten.",
+  "source_notes": [
+    "MOE Taiwanese dictionary: 跤頭趺 kha-thau-u (knee), 疼 thiann3 (pain), 肩胛頭 king-kah-thau (shoulder); POJ spelling used below.",
+    "Other readings are implementation examples, not a clinician-validated lexicon."
+  ],
+  "entries": [
+    {
+      "text": "膝蓋",
+      "poj": "kha-thâu-u"
+    },
+    {
+      "text": "膝關節",
+      "poj": "kha-thâu-u koan-chat"
+    },
+    {
+      "text": "肩膀",
+      "poj": "keng-kah-thâu"
+    },
+    {
+      "text": "疼痛",
+      "poj": "thiàn"
+    },
+    {
+      "text": "痛",
+      "poj": "thiàn"
+    },
+    {
+      "text": "右腳",
+      "poj": "chiàn-kha"
+    },
+    {
+      "text": "左腳",
+      "poj": "tò-kha"
+    },
+    {
+      "text": "右手",
+      "poj": "chiàn-chhiú"
+    },
+    {
+      "text": "左手",
+      "poj": "tò-chhiú"
+    },
+    {
+      "text": "右",
+      "poj": "chiàn"
+    },
+    {
+      "text": "左",
+      "poj": "tò"
+    },
+    {
+      "text": "腳",
+      "poj": "kha"
+    },
+    {
+      "text": "手肘",
+      "poj": "chhiú-koái"
+    },
+    {
+      "text": "手腕",
+      "poj": "chhiú-oán"
+    },
+    {
+      "text": "沒有",
+      "poj": "bô"
+    },
+    {
+      "text": "不會",
+      "poj": "bē"
+    },
+    {
+      "text": "跌倒",
+      "poj": "poa̍h-tó"
+    },
+    {
+      "text": "哪裡",
+      "poj": "tó-ūi"
+    },
+    {
+      "text": "你好",
+      "poj": "lí-hó"
+    },
+    {
+      "text": "謝謝",
+      "poj": "to-siā"
+    },
+    {
+      "text": "今天",
+      "poj": "kin-á-ji̍t"
+    },
+    {
+      "text": "明天",
+      "poj": "bîn-á-chài"
+    },
+    {
+      "text": "昨天",
+      "poj": "cha-hng"
+    },
+    {
+      "text": "天",
+      "poj": "kang"
+    }
+  ]
+}

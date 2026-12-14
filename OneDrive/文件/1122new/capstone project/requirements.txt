@@ -1,0 +1,22 @@
+# 後端主環境套件（在專案資料夾執行 setup.bat 會自動安裝；手動安裝：pip install -r requirements.txt）
+# 台語朗讀（torch / transformers）另外裝在 _speech_tts_env，不在這裡，見 requirements_local_tts.txt。
+fastapi==0.128.0
+uvicorn==0.40.0
+httpx==0.28.1
+requests==2.32.3
+pydantic==2.12.5
+python-multipart==0.0.21
+python-dotenv==1.2.2
+supabase==2.31.0
+openai==3.24.0
+numpy==2.2.5
+scikit-learn==1.8.0
+bcrypt==5.0.0
+PyJWT==2.13.0
+
+# 語音辨識（國語／台語，本機 CPU 執行；模型第一次使用時會從 Hugging Face 下載）
+faster-whisper==1.2.1
+av>=11
+
+# 健保卡鏡頭登入：卡面文字辨識（本機離線執行，模型已包含在套件裡）
+rapidocr-onnxruntime>=1.3,<2

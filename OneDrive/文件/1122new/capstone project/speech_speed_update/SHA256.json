@@ -1,0 +1,15 @@
+{
+  "speech_runtime.py": "7e074dd16700a5600fbfdd1d91047b6350f30d436455a3619f47cc0cc8f32f76",
+  "taigi_asr.py": "e6d4b7ab850f635b078ac1cbe4c0290531ca7eb8528f8bbd7deda3f6a2a7d34b",
+  "local_taigi_tts.py": "95f0b24b26abc8fd267609a39ff034d80d71b06352d406c5a7277bd2211dabe4",
+  "speech_engine.js": "a5f0e158cc6a4b45ae47883f8b7f264bc17afd063a6c0a2a0e4b7da231ac07bc",
+  "speech_check.html": "9d714add9b2f288fc5a79ee265a286125910354f82737d2daf2fed1a9990108e",
+  "apply_speech_speed.py": "ec8cebe8eaf959e964ec91c22af1431e4a88cedbb31cf658397ce5083982a2ff",
+  "install_speech_speed.bat": "a26445a767db1fab02ed18075ec660e9e8de326764d79ca2b3bd50e4c2ef6bc3",
+  "benchmark_speech.py": "c561032d373f3f0e0d9bbabf55ef9b1dc2ad45c3ccf6ff6be3027e12b6ae0270",
+  "README_語音加速.md": "e72add57a97f2f185824698f7b75d0f8f34cbc92e7d742b4533604933f1f5b96",
+  "test_speech_speed.py": "69b7d2896e38abab3c7c29fe05d042de476026423170fb1167263ff71ab118e2",
+  "test_speech_engine.cjs": "59e25fe710caba5a65716060c3fca74469fa79302e8d977a4430a98e67be5dc1",
+  "VALIDATION.txt": "3a7d11b54b5dfaf4c1839ad35312c6ae9dfd379d2e7fa8bde488a83a89977f5b",
+  "speech_speed_changes.patch": "dda368341d0ebd5f7a227101839ce97273ca679b7551174e06b78ff496f87453"
+}

@@ -1,0 +1,407 @@
+--- before/taigi_asr.py
++++ after/taigi_asr.py
+@@ -32,7 +32,8 @@
+ MODEL_ID = os.getenv("TAIGI_ASR_MODEL", "WizardForest/faster-whisper-Breeze-ASR-26-int8")
+ ZH_MODEL_ID = os.getenv("MANDARIN_ASR_MODEL", "Systran/faster-whisper-large-v3")
+ CPU_THREADS = _integer("TAIGI_ASR_THREADS", min(8, os.cpu_count() or 4), 1, 32)
+-BEAM_SIZE = _integer("TAIGI_ASR_BEAM", 5, 1, 10)
++# Balanced mode; retain an explicit TAIGI_ASR_BEAM from the existing .env.
++BEAM_SIZE = _integer("TAIGI_ASR_BEAM", 3, 1, 10)
+ MAX_AUDIO_BYTES = 10 * 1024 * 1024
+ MAX_SECONDS = 45
+ PROMPT_EXTRA = None  # Existing app.py supplies clinic-approved vocabulary.
+@@ -45,6 +46,8 @@
+ _retry_after = {"zh": 0.0, "taigi": 0.0}
+ _inference = threading.Lock()  # One resident model and one inference at a time.
+ _converter = None
++from speech_runtime import ModelPool
++_pool = ModelPool({"zh": ZH_MODEL_ID, "taigi": MODEL_ID}, CPU_THREADS, _state)
+ 
+ 
+ class SpeechError(Exception):
+@@ -78,30 +81,18 @@
+ 
+ 
+ def _load_model(lang="taigi"):
+-    # Caller holds _inference, including during model changes/downloads.
+-    global _model, _model_lang
+-    if _model is not None and _model_lang == lang:
+-        return _model
++    # Caller holds _inference; cached models are reused across language changes.
+     if time.monotonic() < _retry_after[lang]:
+         raise SpeechError("model_unavailable", "語音模型尚未就緒，請稍後重試或使用文字。", 503)
+-    _state[lang] = "loading"
+-    try:
+-        from faster_whisper import WhisperModel
+-        if _model_lang:
+-            _state[_model_lang] = "not_loaded"
+-        _model = None
+-        _model_lang = None
+-        gc.collect()
+-        model_id = MODEL_ID if lang == "taigi" else ZH_MODEL_ID
+-        _model = WhisperModel(model_id, device="cpu", compute_type="int8", cpu_threads=CPU_THREADS)
+-        _model_lang = lang
+-        _state[lang] = "ready"
+-        return _model
++    if lang not in _pool.models:
++        _state[lang] = "loading"
++    try:
++        return _pool.get(lang)
+     except Exception as exc:
+         _state[lang] = "unavailable"
+         _retry_after[lang] = time.monotonic() + 30
+         print("語音模型載入失敗（其他功能不受影響）：", lang, type(exc).__name__)
+-        raise SpeechError("model_unavailable", "語音模型載入失敗，請確認 faster-whisper 已安裝及模型可下載；稍後可重試。", 503) from None
++        raise SpeechError("model_unavailable", "語音模型載入失敗，請確認模型可下載及記憶體足夠；稍後可重試。", 503) from None
+ 
+ 
+ def _decode_audio(path):
+@@ -182,34 +173,90 @@
+     if not _inference.acquire(blocking=False):
+         raise SpeechError("busy", "語音引擎正在處理另一段錄音，請稍後重試。", 429)
+     path = None
++    started = time.perf_counter()
++    timing = {"decode_seconds": 0.0, "load_seconds": 0.0, "inference_seconds": 0.0}
+     try:
+         fd, path = tempfile.mkstemp(suffix=suffix)
+         with os.fdopen(fd, "wb") as output:
+             output.write(audio)
++        begin = time.perf_counter()
+         try:
+             samples = _decode_audio(path)
+         except SpeechError:
+             raise
+         except Exception:
+             raise SpeechError("invalid_audio", "無法讀取錄音，請重新錄製。") from None
++        timing["decode_seconds"] = time.perf_counter() - begin
+         duration = samples.size / 16000
++        retried = False
++        used_beam = BEAM_SIZE
+         if not _has_signal(samples):
+-            return _result([], lang, duration)
+-        model = _load_model(lang)
+-        segments, _ = model.transcribe(
+-            samples, language="zh", beam_size=BEAM_SIZE, initial_prompt=_prompt(context, lang, purpose),
+-            without_timestamps=True, condition_on_previous_text=False,
+-            temperature=0.0, compression_ratio_threshold=2.4, log_prob_threshold=-1.0,
+-            no_speech_threshold=0.6, vad_filter=USE_VAD,
+-            vad_parameters=VAD_PARAMS if USE_VAD else None,
+-        )
+-        return _result(segments, lang, duration)
++            result = _result([], lang, duration)
++        else:
++            begin = time.perf_counter()
++            model = _load_model(lang)
++            timing["load_seconds"] += time.perf_counter() - begin
++
++            def run(beam):
++                begin_inference = time.perf_counter()
++                try:
++                    segments, _ = model.transcribe(
++                        samples, language="zh", beam_size=beam, initial_prompt=_prompt(context, lang, purpose),
++                        without_timestamps=True, condition_on_previous_text=False,
++                        temperature=0.0, compression_ratio_threshold=2.4, log_prob_threshold=-1.0,
++                        no_speech_threshold=0.6, vad_filter=USE_VAD,
++                        vad_parameters=VAD_PARAMS if USE_VAD else None,
++                    )
++                    # Iterating the generator is the actual inference, not the
++                    # call above. Never report dispatch time as recognition time.
++                    return _result(segments, lang, duration)
++                finally:
++                    timing["inference_seconds"] += time.perf_counter() - begin_inference
++
++            def run_with_fallback(beam):
++                nonlocal model
++                try:
++                    return run(beam)
++                except Exception:
++                    if _pool.device_for(lang) != "cuda":
++                        raise
++                    # Discard a failed GPU pass, including generator failures.
++                    _pool.disable_cuda("cuda_inference_failed")
++                    begin_load = time.perf_counter()
++                    model = _load_model(lang)
++                    timing["load_seconds"] += time.perf_counter() - begin_load
++                    return run(beam)
++
++            result = run_with_fallback(BEAM_SIZE)
++            if BEAM_SIZE < 5 and {"low_model_score", "repetition"}.intersection(result["quality_flags"]):
++                retried = True
++                used_beam = 5
++                result = run_with_fallback(5)
++                result["quality_flags"] = sorted(set(result["quality_flags"] + ["quality_retry_review"]))
++        result["timing"] = {key: round(value, 4) for key, value in timing.items()}
++        result["timing"]["total_seconds"] = round(time.perf_counter() - started, 4)
++        result["device"] = _pool.device_for(lang) if _has_signal(samples) else None
++        result["beam_size"] = used_beam
++        result["quality_retry"] = retried
++        return result
+     finally:
+         if path:
+             try:
+                 os.remove(path)
+             except OSError:
+                 pass
++        _inference.release()
++
++
++def _warm_model(lang):
++    if not _inference.acquire(blocking=False):
++        raise SpeechError("busy", "語音引擎正在忙碌，請稍後再預熱。", 429)
++    try:
++        started = time.perf_counter()
++        _load_model(lang)
++        return {"status": "success", "language": lang, "seconds": round(time.perf_counter() - started, 3),
++                "runtime": _pool.info()}
++    finally:
+         _inference.release()
+ 
+ 
+@@ -254,7 +301,8 @@
+         from local_taigi_tts import status as local_status
+         installed = importlib.util.find_spec("faster_whisper") is not None
+         return {"status": "success", "asr": {"installed": installed, "states": dict(_state),
+-                "models": {"zh": ZH_MODEL_ID, "taigi": MODEL_ID}, "max_seconds": MAX_SECONDS},
++                "models": {"zh": ZH_MODEL_ID, "taigi": MODEL_ID}, "max_seconds": MAX_SECONDS,
++                "runtime": _pool.info(), "beam_size": BEAM_SIZE, "quality_retry_enabled": BEAM_SIZE < 5},
+                 "tts": local_status()}
+ 
+     @app.get("/api/speech/client.js")
+@@ -266,6 +314,14 @@
+     async def speech_check():
+         return FileResponse(Path(__file__).with_name("speech_check.html"), media_type="text/html",
+                             headers={"Cache-Control": "no-store"})
++
++    @app.post("/api/speech/warmup")
++    async def speech_warmup(request: Request):
++        try:
++            lang = _language(request.query_params.get("lang", "taigi"))
++            return await run_in_threadpool(_warm_model, lang)
++        except SpeechError as exc:
++            return _error(exc)
+ 
+     @app.post("/api/asr")
+     async def asr(request: Request):
+--- before/local_taigi_tts.py
++++ after/local_taigi_tts.py
+@@ -1,6 +1,8 @@
+ """Standard-library bridge: isolate Torch from the existing FastAPI environment."""
+ import atexit
+ import base64
++from collections import OrderedDict
++import hashlib
+ import json
+ import os
+ from pathlib import Path
+@@ -16,6 +18,62 @@
+ _process = None
+ _responses = None
+ _ready = False
++_worker_version = None
++_cache = OrderedDict()
++_cache_bytes = 0
++_cache_hits = 0
++_cache_misses = 0
++_CACHE_BYTES = 16 * 1024 * 1024
++_CACHE_ITEMS = 48
++
++
++def cache_info():
++    return {"items": len(_cache), "bytes": _cache_bytes, "hits": _cache_hits,
++            "misses": _cache_misses, "limit_bytes": _CACHE_BYTES, "storage": "memory_only"}
++
++
++def _version():
++    result = []
++    for file in (MODEL / "model.safetensors", MODEL / "config.json", MODEL / "vocab.json",
++                 ROOT / "local_taigi_worker.py", ROOT / "taigi_text.py"):
++        try:
++            stat = file.stat()
++            result.append((stat.st_mtime_ns, stat.st_size))
++        except OSError:
++            result.append(None)
++    return tuple(result)
++
++
++def _cache_key(text, text_format):
++    digest = hashlib.sha256()
++    digest.update(json.dumps([text, text_format, _version()], ensure_ascii=False).encode("utf-8"))
++    # A changed dictionary invalidates speech immediately, without retaining
++    # transcripts/identifiers as cache keys or writing an audio cache to disk.
++    try:
++        digest.update((ROOT / "taigi_pronunciations.json").read_bytes())
++    except OSError:
++        digest.update(b"missing-dictionary")
++    return digest.digest()
++
++
++def clear_cache():
++    global _cache_bytes
++    _cache.clear()
++    _cache_bytes = 0
++
++
++def _remember(key, audio):
++    global _cache_bytes
++    if len(audio) > _CACHE_BYTES:
++        return
++    old = _cache.pop(key, None)
++    if old is not None:
++        _cache_bytes -= len(old)
++    while _cache and (len(_cache) >= _CACHE_ITEMS or _cache_bytes + len(audio) > _CACHE_BYTES):
++        _, value = _cache.popitem(last=False)
++        _cache_bytes -= len(value)
++    _cache[key] = audio
++    _cache_bytes += len(audio)
+ 
+ 
+ class LocalTTSError(Exception):
+@@ -34,7 +92,8 @@
+     return {"taigi": state, "provider": "local-mms", "model": "facebook/mms-tts-nan",
+             "requires_api_key": False, "inference_network": False,
+             "license": "CC-BY-NC-4.0", "noncommercial_only": True,
+-            "pronunciation": "dictionary-based POJ; requires human review", "mandarin": "browser"}
++            "pronunciation": "dictionary-based POJ; requires human review", "mandarin": "browser",
++            "audio_cache": cache_info()}
+ 
+ 
+ def shutdown():
+@@ -69,7 +128,11 @@
+ 
+ 
+ def _start():
+-    global _process, _responses
++    global _process, _responses, _worker_version
++    current_version = _version()
++    if _worker_version is not None and _worker_version != current_version:
++        shutdown()
++        clear_cache()
+     health = status()["taigi"]
+     if health == "not_installed":
+         raise LocalTTSError("local_tts_not_installed", "尚未安裝本機台語引擎，請先執行 local_taigi_update\\setup_local_tts.py。")
+@@ -83,14 +146,22 @@
+                                     env=env, cwd=str(ROOT),
+                                     creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+         _responses = queue.Queue(maxsize=4)
++        _worker_version = current_version
+         threading.Thread(target=_read, args=(_process, _responses), daemon=True).start()
+ 
+ 
+ def synthesize(text, text_format="hanzi", timeout=110):
+-    global _ready
++    global _ready, _cache_hits, _cache_misses
+     if not _guard.acquire(blocking=False):
+         raise LocalTTSError("busy", "本機台語引擎正在朗讀另一段文字，請稍後再試。")
+     try:
++        key = _cache_key(text, text_format)
++        cached = _cache.get(key)
++        if cached is not None:
++            _cache_hits += 1
++            _cache.move_to_end(key)
++            return cached
++        _cache_misses += 1
+         _start()
+         try:
+             _process.stdin.write(json.dumps({"text": text, "text_format": text_format}, ensure_ascii=False) + "\n")
+@@ -118,6 +189,7 @@
+             shutdown()
+             raise LocalTTSError("invalid_local_audio", "本機引擎沒有產生有效音訊。")
+         _ready = True
++        _remember(key, audio)
+         return audio
+     finally:
+         _guard.release()
+--- before/speech_engine.js
++++ after/speech_engine.js
+@@ -3,6 +3,20 @@
+   "use strict";
+   const base = root.location.protocol.startsWith("http") ? root.location.origin : "http://127.0.0.1:8000";
+   let language = "zh", active = null, generation = 0, playback = null;
++  const defaults = { playbackRate: 1.08, taigiPauseMs: 1800, mandarinPauseMs: 1300 };
++  let preferences = { ...defaults };
++  function configure(options = {}, persist = true) {
++    const bounded = (value, fallback, min, max) => Number.isFinite(Number(value)) ? Math.max(min, Math.min(max, Number(value))) : fallback;
++    preferences = {
++      playbackRate: bounded(options.playbackRate ?? preferences.playbackRate, defaults.playbackRate, 0.8, 1.35),
++      taigiPauseMs: bounded(options.taigiPauseMs ?? preferences.taigiPauseMs, defaults.taigiPauseMs, 1000, 3000),
++      mandarinPauseMs: bounded(options.mandarinPauseMs ?? preferences.mandarinPauseMs, defaults.mandarinPauseMs, 1000, 3000)
++    };
++    if (persist) { try { root.localStorage?.setItem("speechPreferencesV2", JSON.stringify(preferences)); } catch (_) {} }
++    if (playback?.audio) playback.audio.playbackRate = preferences.playbackRate;
++    return { ...preferences };
++  }
++  try { configure(JSON.parse(root.localStorage?.getItem("speechPreferencesV2") || "{}"), false); } catch (_) {}
+   const pending = new Set();
+   const emit = (name, detail) => root.dispatchEvent(new CustomEvent(name, { detail }));
+   const feedback = (message) => emit("speech-feedback", { message });
+@@ -83,7 +97,7 @@
+               p.utterance = utterance; // Keep alive until onend (Chrome).
+               utterance.lang = lang === "taigi" ? "nan-TW" : "zh-TW";
+               if (voice) utterance.voice = voice;
+-              utterance.rate = 0.92;
++              utterance.rate = preferences.playbackRate;
+               utterance.onend = done;
+               utterance.onerror = () => reject(new Error("語音播放失敗，請查看畫面文字。"));
+               p.timer = setTimeout(() => reject(new Error("語音播放逾時，請再按一次語音。")), 120000);
+@@ -106,6 +120,8 @@
+             clearTimeout(p.timer);
+             p.url = URL.createObjectURL(blob);
+             p.audio = new Audio(p.url);
++            p.audio.playbackRate = preferences.playbackRate;
++            p.audio.preservesPitch = true;
+             await new Promise((done, reject) => {
+               p.audio.onended = done;
+               p.audio.onerror = () => reject(new Error("音訊無法播放，請查看畫面文字。"));
+@@ -203,7 +219,7 @@
+           if (!lastVoice) floor = Math.min(0.008, floor * 0.95 + Math.min(rms, 0.008) * 0.05);
+           const threshold = Math.max(0.004, Math.min(0.025, floor * 2.4));
+           if (rms > threshold) { voiced++; if (voiced >= 2) lastVoice = now; } else voiced = 0;
+-          if ((lastVoice && now - lastVoice > (this.language === "taigi" ? 2200 : 1700)) || (!lastVoice && now - began > 8000)) this.stop();
++          if ((lastVoice && now - lastVoice > (this.language === "taigi" ? preferences.taigiPauseMs : preferences.mandarinPauseMs)) || (!lastVoice && now - began > 8000)) this.stop();
+         }, 80);
+       } catch (_) { /* Manual stop and 30-second cap remain available. */ }
+     }
+@@ -246,7 +262,8 @@
+       this._end(); // no result/error callback and no late callback after cancellation
+     }
+   }
+-  root.SpeechEngine = { Recognition, speak, cancel: cancelAll, splitText,
++  root.SpeechEngine = { Recognition, speak, cancel: cancelAll, splitText, configure,
++    getPreferences: () => ({ ...preferences }),
+     setLanguage(value) { cancelAll(); language = value === "taigi" ? "taigi" : "zh"; feedback(""); },
+     status: async () => {
+       const response = await fetch(`${base}/api/speech/status`, { cache: "no-store" });
+--- before/speech_check.html
++++ after/speech_check.html
+@@ -6,6 +6,10 @@
+ <h1>國台語語音檢查</h1><p>這裡只測試語音，不會建立掛號、問診紀錄或修改資料庫。</p>
+ <button id="statusButton">檢查引擎狀態</button><pre id="status">尚未檢查。首次辨識會下載所選語言的模型，下載時間依網路而定。</pre>
+ <label>語言 <select id="language"><option value="zh">華語</option><option value="taigi">台語</option></select></label>
++<label>朗讀速度 <select id="playbackRate"><option value="0.9">較慢 0.9 倍</option><option value="1">正常 1 倍</option><option value="1.08" selected>稍快 1.08 倍</option><option value="1.2">快 1.2 倍</option></select></label>
++<label>台語說話停頓 <select id="pauseLength"><option value="1400">較短：1.4 秒</option><option value="1800" selected>一般：1.8 秒</option><option value="2200">較長：2.2 秒</option><option value="2800">慢慢說：2.8 秒</option></select></label>
++<button id="warmup">預先載入所選語言模型</button>
++<p><small>語速與停頓設定會保存在本瀏覽器，回病患端重新整理後生效。說話容易停頓請選較長，不必追求最短。</small></p>
+ <label for="reference">預期文字（台語辨識會轉為中文，請填對應的中文意思）</label>
+ <textarea id="reference">我的右膝蓋痛三天，沒有跌倒，左腳不會麻。</textarea>
+ <p><small>請以選定語言說出上方內容。可自行改成常用問句，並以同一份錄音比較更新前後結果。</small></p>
+@@ -42,6 +46,20 @@
+ }
+ function buttons(recording, busy) { $("record").disabled=recording||busy; $("stop").disabled=!recording; $("cancel").disabled=!recording&&!busy; }
+ function cancel() { window.dispatchEvent(new Event("local-audio-stop")); epoch++; recognition?.abort(); recognition=null; uploadController?.abort(); uploadController=null; SpeechEngine.cancel(); buttons(false,false); }
++const prefs=SpeechEngine.getPreferences();
++$("playbackRate").value=String(prefs.playbackRate);
++$("pauseLength").value=String(prefs.taigiPauseMs);
++$("playbackRate").onchange=()=>SpeechEngine.configure({playbackRate:Number($("playbackRate").value)});
++$("pauseLength").onchange=()=>SpeechEngine.configure({taigiPauseMs:Number($("pauseLength").value)});
++$("warmup").onclick=async()=>{
++  $("warmup").disabled=true;$("feedback").textContent="正在載入模型；首次可能需要下載…";
++  try{
++    const response=await fetch(`/api/speech/warmup?lang=${$("language").value}`,{method:"POST"});
++    const data=await response.json();if(!response.ok)throw new Error(data.message||"模型載入失敗");
++    $("feedback").textContent="模型已載入，可以開始錄音。";$("statusButton").click();
++  }catch(error){$("feedback").textContent=error.message;}
++  finally{$("warmup").disabled=false;}
++};
+ $("language").onchange=()=>{cancel();SpeechEngine.setLanguage($("language").value);$("feedback").textContent="";};
+ $("statusButton").onclick=async()=>{try{$("status").textContent=JSON.stringify(await SpeechEngine.status(),null,2);}catch(e){$("status").textContent=e.message;}};
+ $("record").onclick=()=>{

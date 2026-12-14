@@ -1,0 +1,6 @@
+# 只裝進 _speech_tts_env（台語朗讀專用環境），不影響後端主環境。
+# torch 需用 CPU 版 index 另外安裝，setup.py 會處理：
+#   pip install "torch>=2.9,<3" --index-url https://download.pytorch.org/whl/cpu
+transformers>=4.48,<5
+taibun>=1.1.8,<2
+numpy>=1.26,<3

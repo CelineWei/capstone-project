@@ -1,0 +1,31 @@
+Speech speed update validation — 2026-11-18
+
+23 Python cases covered and passed: full suite (22 cases before final GPU
+runtime-library check) plus targeted CPU/GPU rerun (6 passed, including the new
+case; 17 deselected). 12 Node tests passed. Total: 35 distinct cases.
+Additional benchmark normalization checks preserve decimal values, negation
+and left/right differences. Diagnostic page inline JS syntax passed.
+
+REAL offline MMS test: first generation of a fixed sentence took 6.8073 s
+(including worker startup/import/model load); cached repeat took 0.0022 s.
+Both returned exactly the same 63,532-byte WAV. This is a cache-hit observation
+on the test machine, NOT a universal synthesis speedup or user-PC measurement.
+Model weights came from the supplied project; no cloud TTS was used.
+
+GPU load/inference failure recovery was mocked. No physical NVIDIA GPU was
+available (CUDA device count 0). Breeze-ASR-26 inference was NOT benchmarked on
+real recordings, and no claim is made about CER improvement or unchanged
+accuracy. Default beam is 3, with beam-5 retry for quality flags; explicit
+TAIGI_ASR_BEAM settings remain respected. Compare identical recordings locally.
+
+Verified: CPU language-model cache reuse, low/unknown RAM limit, bounded GPU
+cache, CPU override, missing-runtime avoidance, failed generator discard and
+CPU retry, actual generator timing, beam retry, silence/duration checks,
+existing route operation, bounded TTS audio cache, dictionary invalidation,
+installer source guard, scoped file updates and rollback, playback preferences,
+recording cancellation, supported MIME selection, and late-result suppression.
+
+No browser/microphone end-to-end test or Windows/CUDA installation test was run.
+No models, .env, credentials, recordings, account/booking records, SQL,
+databases, index.html, app.py, worker or pronunciation dictionary are included
+as replacement files. The existing offline model/runtime stays in place.

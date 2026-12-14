@@ -1,0 +1,20 @@
+{
+  "README_本機免費台語.md": "b447c6fbeac4e0671b776019e72a3d8b75750767578b8825660872ff93b0ca88",
+  "VALIDATION.txt": "070ae43aacd4be68db0362ba13d35395c52bed8e11aa3091746ab4f517ac1b6c",
+  "apply_local_taigi.py": "b76b6eeb4cf7cf44ae19b24b28d5f4c1843382a9dff6bb9c4478941df0a038c1",
+  "install_local_taigi.bat": "097f109ec6756ddf976f7ab7b98fd255ee356d7d624189a551d9c4906d4925dd",
+  "local_taigi_demo.wav": "b770fc6d150f31a374cd982c09e41eb423d5db71a504e7eb3b2a748ccefd1753",
+  "local_taigi_tts.py": "1de09c831af38855129d1a060990daddfaa572fda62a2bdf049b108c89c87570",
+  "local_taigi_worker.py": "af9c4dc01e1fd5da62ab9b00c8d662ee79f14b6286f0af4e628950d6ee3a290b",
+  "local_tts_only.patch": "7e287080b233e09cdf465c3a0d3d7a13fd53bc465deab6c9a61f4fa18f8c6ff0",
+  "orthopedic_test.wav": "cd70dd5c2868f163cc3d2af6358c174d9d20d9d601e96c0caf318017f2f60ed5",
+  "requirements_local_tts.txt": "23f75ae685df8eccde43304a7c71c54a5f14acc9fd27b937c1cb42e51bc043c2",
+  "setup_local_tts.py": "c86d927b6fe01ff9774b088c9bac9a809d8103d385a91d2c4c7a0f3ee616ec47",
+  "speech_check.html": "2a4390ac911a52725f73827d651635fe95126992ecc77b2ef7111220589ec6c5",
+  "speech_engine.js": "f0f88185e7576e1a2108d6e7cf4fdde6fc10021e06d861b26224dec3aef1147a",
+  "taigi_asr.py": "6ade9a274740cf035d9c26da0b0b4287576c76fccb1e04df405abc2785df14b6",
+  "taigi_pronunciations.json": "622889b3769baa01ee9b89def95695bdc73af036d84bcc0e87927a393c949f56",
+  "taigi_text.py": "55502af01f8854225ef3226001741c37446f735253844662b51683ea9d192d7f",
+  "test_local_tts.py": "16d0a9e5531adc5516152bf6afd4a8df715fba7e44124ad1e5d1def2fa017032",
+  "test_speech_engine.cjs": "a242bcdfa51016f9b1a9ba944d71fe6d785b3453096b833bdca6d2194106f774"
+}

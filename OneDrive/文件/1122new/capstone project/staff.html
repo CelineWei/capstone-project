@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>診所人員登入</title>
+  <style>
+    :root { --primary: #2563eb; --muted: #64748b; --border: #e2e8f0; --bg: #f4f7f6; --text: #0f172a; --danger: #dc2626; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px;
+           font-family: "Segoe UI", "Noto Sans TC", sans-serif; background: var(--bg); color: var(--text); }
+    .card { width: 100%; max-width: 460px; background: #fff; border: 1px solid var(--border); border-radius: 18px; padding: 28px 24px; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06); }
+    h1 { margin: 0 0 4px; font-size: 24px; }
+    .subtitle { color: var(--muted); margin-bottom: 18px; line-height: 1.6; font-size: 14.5px; }
+    label { display: block; font-size: 14px; font-weight: 700; color: var(--muted); margin: 12px 0 4px; }
+    input { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 16px; font-family: inherit; }
+    input:focus { outline: 2px solid #93c5fd; border-color: var(--primary); }
+    .btn { width: 100%; margin-top: 18px; padding: 12px; border-radius: 12px; border: none; background: var(--primary); color: #fff; font-weight: 800; font-size: 16px; cursor: pointer; }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn.ghost { background: #eef4ff; color: var(--primary); margin-top: 10px; }
+    .error { margin-top: 12px; color: var(--danger); font-weight: 700; min-height: 1.4em; }
+    .menu { display: grid; gap: 10px; margin: 16px 0 6px; }
+    .menu a { display: block; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: #fafcff; color: var(--text); text-decoration: none; }
+    .menu a:hover { border-color: var(--primary); background: #eef4ff; }
+    .menu b { display: block; font-size: 16px; color: var(--primary); }
+    .menu span { font-size: 13.5px; color: var(--muted); }
+    .hello { font-weight: 700; margin-bottom: 4px; }
+    .back { display: block; margin-top: 18px; text-align: center; font-size: 14px; color: var(--muted); text-decoration: none; }
+    .hidden { display: none; }
+    .patient-link { display: block; margin-top: 14px; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: #fff;
+                    text-align: center; font-weight: 800; font-size: 15px; color: var(--primary); text-decoration: none; }
+    .patient-link:hover { border-color: var(--primary); background: #eef4ff; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <section id="login-view" class="hidden">
+      <h1>🏥 診所人員登入</h1>
+      <div class="subtitle">診所人員專用。請輸入後台帳號與密碼（用 <code>set_admin_password.py</code> 設定）。</div>
+      <form id="login-form" autocomplete="on">
+        <label for="username">帳號</label>
+        <input id="username" name="username" type="text" autocomplete="username" required autofocus />
+        <label for="password">密碼</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required />
+        <button id="login-btn" class="btn" type="submit">登入</button>
+        <div id="login-error" class="error" role="alert"></div>
+      </form>
+    </section>
+
+    <section id="portal-view" class="hidden">
+      <h1>🏥 診所後台</h1>
+      <div class="hello" id="hello"></div>
+      <div class="subtitle">請選擇要使用的功能。</div>
+      <nav class="menu">
+        <a href="/api/admin/today"><b>🩺 今日看診清單</b><span>看診前摘要：病患自述、警訊提示、過去預約</span></a>
+        <a href="/api/admin/all_bookings"><b>📋 掛號總覽</b><span>所有掛號紀錄、改期與取消狀態</span></a>
+        <a href="/api/admin/clinic"><b>⚙️ 診所設定</b><span>問診題目與診所知識庫</span></a>
+        <a href="/voicetest"><b>🎙️ 語音辨識測試</b><span>逐句唸測試句，算準確率、匯出 CSV（專題報告用）</span></a>
+        <a href="/api/admin/asr"><b>🧠 語音學習</b><span>審核系統從修正中學到的辨識規則</span></a>
+      </nav>
+      <button id="logout-btn" class="btn ghost" type="button">登出</button>
+    </section>
+    <a class="patient-link" href="/">👤 回病人掛號頁面</a>
+  </div>
+
+  <script>
+    // 直接雙擊這個檔案（file://）時，改由後端開啟，否則登入與 /api 都連不到
+    if (location.protocol === "file:") location.replace("http://127.0.0.1:8000" + (location.pathname.endsWith("admin_today.html") ? "/api/admin/today" : "/staff"));
+  </script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const show = (view) => { $("login-view").classList.toggle("hidden", view !== "login"); $("portal-view").classList.toggle("hidden", view !== "portal"); };
+
+    async function init() {
+      try {
+        const res = await fetch("/api/staff/me", { credentials: "same-origin" });
+        if (res.ok) {
+          const data = await res.json();
+          $("hello").textContent = "您好，" + data.username;
+          show("portal");
+          return;
+        }
+      } catch (e) { /* 連不到後端就停在登入畫面，送出時會顯示錯誤 */ }
+      show("login");
+    }
+
+    $("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = $("login-btn"), err = $("login-error");
+      err.textContent = ""; btn.disabled = true; btn.textContent = "登入中…";
+      try {
+        const res = await fetch("/api/staff/login", {
+          method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+          body: JSON.stringify({ username: $("username").value, password: $("password").value })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.status !== "success") { err.textContent = data.message || "登入失敗（HTTP " + res.status + "）。"; return; }
+        $("password").value = "";
+        init();
+      } catch (ex) {
+        err.textContent = "連不到後端。請確認後端（uvicorn）已啟動，而且是用 http://127.0.0.1:8000/staff 開啟這一頁。";
+      } finally { btn.disabled = false; btn.textContent = "登入"; }
+    });
+
+    $("logout-btn").addEventListener("click", async () => {
+      try { await fetch("/api/staff/logout", { method: "POST", credentials: "same-origin" }); } catch (e) {}
+      show("login");
+    });
+
+    init();
+  </script>
+</body>
+</html>

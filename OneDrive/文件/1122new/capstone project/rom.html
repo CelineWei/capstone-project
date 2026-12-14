@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>關節角度量測</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <style>
+    :root {
+      --primary: #2563eb; --primary-strong: #1d4ed8; --text: #0f172a; --muted: #64748b;
+      --bg: #f2f4f8; --card: #fff; --ok: #059669; --warn: #d97706;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Segoe UI", sans-serif;
+      background: var(--bg); color: var(--text); -webkit-tap-highlight-color: transparent;
+    }
+    .page { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 24px); }
+    .topbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .back { text-decoration: none; color: var(--primary); font-size: 16px; font-weight: 600; padding: 6px 2px; }
+    h1 { font-size: 20px; margin: 0; flex: 1; }
+    .seg { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+    .seg button {
+      border: none; background: var(--card); border-radius: 14px; padding: 12px 10px; font-size: 15px; font-weight: 700;
+      color: var(--text); text-align: left; box-shadow: 0 1px 2px rgba(15,23,42,.06);
+    }
+    .seg button small { display: block; font-weight: 500; color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .seg button.active { background: var(--primary); color: #fff; }
+    .seg button.active small { color: #dbeafe; }
+    .stage {
+      position: relative; width: 100%; aspect-ratio: 3 / 4; background: #0b1220; border-radius: 20px; overflow: hidden;
+    }
+    .mirror { transform: scaleX(-1); }
+    .stage video, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .overlay-top {
+      position: absolute; left: 12px; right: 12px; top: 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; pointer-events: none;
+    }
+    .angle-badge {
+      background: rgba(15, 23, 42, .62); color: #fff; border-radius: 16px; padding: 8px 14px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    }
+    .angle-badge .num { font-size: 40px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+    .angle-badge .lbl { font-size: 12px; opacity: .8; }
+    .hint {
+      position: absolute; left: 12px; right: 12px; bottom: 12px; background: rgba(15,23,42,.62); color: #fff;
+      border-radius: 14px; padding: 10px 14px; font-size: 14px; line-height: 1.5; white-space: pre-line; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    }
+    .hint.warn { background: rgba(217, 119, 6, .85); }
+    .placeholder {
+      position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #cbd5e1; padding: 24px; font-size: 15px; line-height: 1.6;
+    }
+    .placeholder .big { font-size: 46px; margin-bottom: 8px; }
+    .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .btn {
+      border: none; border-radius: 14px; padding: 14px; font-size: 16px; font-weight: 700; background: var(--card); color: var(--primary-strong);
+      box-shadow: 0 1px 2px rgba(15,23,42,.06);
+    }
+    .btn.primary { background: var(--primary); color: #fff; grid-column: 1 / -1; }
+    .btn:disabled { opacity: .45; }
+    .btn:active { transform: scale(.98); }
+    .card { background: var(--card); border-radius: 16px; padding: 14px 16px; margin-top: 14px; }
+    .card h2 { font-size: 15px; margin: 0 0 8px; }
+    .how { margin: 0; padding-left: 20px; color: #334155; font-size: 14px; line-height: 1.7; }
+    .history { list-style: none; margin: 0; padding: 0; }
+    .history li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: .5px solid rgba(15,23,42,.1); font-size: 14px; }
+    .history li:first-child { border-top: none; }
+    .history .deg { font-weight: 800; font-variant-numeric: tabular-nums; }
+    .history .ref { color: var(--muted); font-size: 12px; }
+    .empty { color: var(--muted); font-size: 14px; }
+    .note { color: var(--muted); font-size: 12px; line-height: 1.6; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="topbar">
+      <a class="back" href="./" id="backLink">‹ 返回</a>
+      <h1>關節角度量測</h1>
+    </div>
+
+    <div class="seg" id="tests"></div>
+
+    <div class="stage" id="stage">
+      <div class="mirror" id="mirrorBox" style="position:absolute;inset:0">
+        <video id="video" playsinline muted></video>
+        <canvas id="canvas"></canvas>
+      </div>
+      <div class="placeholder" id="placeholder">
+        <div><div class="big">📐</div>選好要量的動作，按「開啟鏡頭」。<br>手機放穩，站遠一點讓上半身（量膝蓋時是全身）入鏡。</div>
+      </div>
+      <div class="overlay-top" id="overlayTop" hidden>
+        <div class="angle-badge"><div class="num" id="nowDeg">--°</div><div class="lbl">目前角度</div></div>
+        <div class="angle-badge" style="text-align:right"><div class="num" id="maxDeg">--°</div><div class="lbl">本次最大</div></div>
+      </div>
+      <div class="hint" id="hint" hidden></div>
+    </div>
+
+    <div class="controls">
+      <button class="btn primary" id="startBtn">開啟鏡頭</button>
+      <button class="btn" id="resetBtn" disabled>重新量</button>
+      <button class="btn" id="saveBtn" disabled>記錄這次</button>
+      <button class="btn" id="flipBtn" disabled style="grid-column:1 / -1">🔄 切換前／後鏡頭</button>
+    </div>
+
+    <div class="card">
+      <h2 id="howTitle">怎麼量</h2>
+      <ol class="how" id="howList"></ol>
+    </div>
+
+    <div class="card">
+      <h2>我的紀錄</h2>
+      <ul class="history" id="history"></ul>
+    </div>
+
+    <p class="note">
+      角度由手機鏡頭以 Google MediaPipe 姿勢辨識估算，影像只在手機上處理、不會上傳。量測受拍攝角度、衣著、光線影響，
+      僅供醫師參考與追蹤自己的變化，不是診斷。動作過程如果疼痛加劇，請停止。
+    </p>
+  </div>
+
+  <script type="module">
+    // MediaPipe 版本固定，避免日後更新造成不相容
+    const MP_VERSION = "0.10.14";
+    const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
+    const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+
+    // MediaPipe 姿勢點編號：11/12 肩、13/14 肘、23/24 髖、25/26 膝、27/28 踝（左右是「本人」的左右）
+    const TESTS = {
+      r_shoulder_abd: {
+        name: "右肩 側抬", sub: "手臂往側邊抬高", joint: [24, 12, 14], mode: "abd", ref: "一般約 150–180°",
+        how: ["面對鏡頭站好，手機放在胸口高度、約 2 公尺外。", "右手手肘打直、掌心朝前，從身體側邊慢慢往上抬到最高。", "停 2 秒，再慢慢放下。最大角度會自動記下來。"],
+      },
+      l_shoulder_abd: {
+        name: "左肩 側抬", sub: "手臂往側邊抬高", joint: [23, 11, 13], mode: "abd", ref: "一般約 150–180°",
+        how: ["面對鏡頭站好，手機放在胸口高度、約 2 公尺外。", "左手手肘打直、掌心朝前，從身體側邊慢慢往上抬到最高。", "停 2 秒，再慢慢放下。最大角度會自動記下來。"],
+      },
+      r_knee_flex: {
+        name: "右膝 彎曲", sub: "側面拍，蹲或抬腳", joint: [24, 26, 28], mode: "flex", ref: "一般約 130–150°",
+        how: ["身體「右側」對著鏡頭，讓整條腿入鏡（可請家人幫忙拿手機，或把手機靠牆放）。", "扶著椅背站穩，右腳往後彎、腳跟盡量靠近屁股。", "停 2 秒再放下。最大彎曲角度會自動記下來。"],
+      },
+      l_knee_flex: {
+        name: "左膝 彎曲", sub: "側面拍，蹲或抬腳", joint: [23, 25, 27], mode: "flex", ref: "一般約 130–150°",
+        how: ["身體「左側」對著鏡頭，讓整條腿入鏡（可請家人幫忙拿手機，或把手機靠牆放）。", "扶著椅背站穩，左腳往後彎、腳跟盡量靠近屁股。", "停 2 秒再放下。最大彎曲角度會自動記下來。"],
+      },
+    };
+    const STORE_KEY = "rom_history_v1";
+
+    const $ = (id) => document.getElementById(id);
+    const video = $("video"), canvas = $("canvas"), ctx = canvas.getContext("2d");
+    let testKey = "r_shoulder_abd";
+    let landmarker = null, stream = null, facing = "user", running = false, lastVideoTime = -1;
+    let smooth = null, maxAngle = null, lastSeen = 0;
+
+    // 從後端開啟時返回首頁；直接開檔案時返回 index.html
+    if (location.protocol === "file:") $("backLink").href = "index.html";
+
+    // 嵌入掛號流程（?embed=1）：量完把結果交回掛號頁，不離開掛號流程
+    const params = new URLSearchParams(location.search);
+    const EMBED = params.get("embed") === "1" && window.parent !== window;
+    if (params.get("test") && TESTS[params.get("test")]) testKey = params.get("test");
+    function closeEmbed() {
+      stream?.getTracks().forEach((t) => t.stop());
+      window.parent.postMessage({ type: "rom-close" }, "*");
+    }
+    if (EMBED) {
+      $("backLink").textContent = "‹ 回到掛號";
+      $("backLink").href = "#";
+      $("backLink").onclick = (e) => { e.preventDefault(); closeEmbed(); };
+      $("saveBtn").textContent = "附給醫師";
+    }
+
+    // ---------- 角度計算 ----------
+    function angleAt(a, b, c, w, h) {
+      // b 為頂點；把正規化座標換回像素，避免畫面比例造成角度失真
+      const v1 = [(a.x - b.x) * w, (a.y - b.y) * h];
+      const v2 = [(c.x - b.x) * w, (c.y - b.y) * h];
+      const dot = v1[0] * v2[0] + v1[1] * v2[1];
+      const n = Math.hypot(...v1) * Math.hypot(...v2);
+      if (!n) return null;
+      return Math.acos(Math.max(-1, Math.min(1, dot / n))) * 180 / Math.PI;
+    }
+    function measure(lm, w, h) {
+      const t = TESTS[testKey];
+      const [ia, ib, ic] = t.joint;
+      const a = lm[ia], b = lm[ib], c = lm[ic];
+      const vis = Math.min(a.visibility ?? 1, b.visibility ?? 1, c.visibility ?? 1);
+      if (vis < 0.5) return { angle: null, vis };
+      const inner = angleAt(a, b, c, w, h);
+      if (inner == null) return { angle: null, vis };
+      // 肩外展：軀幹與上臂的夾角（手垂下約 0°，舉到頭頂約 180°）
+      // 膝彎曲：180° 減去 髖-膝-踝 夾角（腿伸直約 0°）
+      const angle = t.mode === "abd" ? inner : 180 - inner;
+      return { angle, vis };
+    }
+
+    // ---------- 畫面 ----------
+    function renderTests() {
+      $("tests").innerHTML = Object.entries(TESTS).map(([k, t]) =>
+        `<button type="button" data-k="${k}" class="${k === testKey ? "active" : ""}">${t.name}<small>${t.sub}</small></button>`).join("");
+      $("tests").querySelectorAll("button").forEach((b) => b.onclick = () => { testKey = b.dataset.k; resetMeasure(); renderTests(); renderHow(); });
+    }
+    function renderHow() {
+      const t = TESTS[testKey];
+      $("howTitle").textContent = `怎麼量：${t.name}`;
+      $("howList").innerHTML = t.how.map((s) => `<li>${s}</li>`).join("") + `<li style="color:#64748b">參考範圍：${t.ref}（每個人不同，以醫師判斷為準）</li>`;
+    }
+    function loadHistory() { try { return JSON.parse(localStorage.getItem(STORE_KEY) || "[]"); } catch { return []; } }
+    function saveHistory(list) { try { localStorage.setItem(STORE_KEY, JSON.stringify(list.slice(0, 50))); } catch {} }
+    function renderHistory() {
+      const list = loadHistory();
+      $("history").innerHTML = list.length ? list.map((r) => {
+        const d = new Date(r.at);
+        const when = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+        return `<li><span>${r.name}<br><span class="ref">${when}</span></span><span class="deg">${r.deg}°</span></li>`;
+      }).join("") : `<li class="empty">還沒有紀錄。量完按「記錄這次」，之後可以比較恢復情形。</li>`;
+    }
+    function setHint(text, warn = false) {
+      const h = $("hint"); h.hidden = !text; h.textContent = text || ""; h.classList.toggle("warn", warn);
+    }
+    function resetMeasure() {
+      smooth = null; maxAngle = null; $("nowDeg").textContent = "--°"; $("maxDeg").textContent = "--°"; $("saveBtn").disabled = true;
+    }
+
+    // ---------- MediaPipe ----------
+    // ---------- 鏡頭錯誤 → 依裝置給正確提示 ----------
+    const UA = navigator.userAgent;
+    const DEV = /iPhone|iPad|iPod/i.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ? "ios"
+      : /Android/i.test(UA) ? "android" : "desktop";
+    const BROWSER = /Edg\//.test(UA) ? "Edge" : /Chrome\//.test(UA) ? "Chrome" : /Firefox\//.test(UA) ? "Firefox" : /Safari\//.test(UA) ? "Safari" : "瀏覽器";
+    async function hasCamera() {
+      try { const ds = await navigator.mediaDevices.enumerateDevices(); return ds.some((d) => d.kind === "videoinput"); } catch { return true; }
+    }
+    function insecureHint() {
+      const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+      if (DEV === "desktop") return isLocal ? "此瀏覽器不支援鏡頭，請改用 Chrome 或 Edge 開啟。"
+        : `目前網址是 http://${location.host}，瀏覽器只允許 https 或 localhost 使用鏡頭。\n電腦請改開 http://127.0.0.1:8000${location.pathname}，手機請用 ngrok 的 https 網址。`;
+      return "手機需要用 https 網址（例如 ngrok）開啟才能使用鏡頭。";
+    }
+    function camErrorHint(e) {
+      const n = (e && e.name) || "";
+      if (n === "NotAllowedError" || n === "PermissionDeniedError" || n === "SecurityError") {
+        if (DEV === "ios") return "沒有鏡頭權限：請到 iPhone「設定 → Safari → 相機」改成「允許」（或點網址列「大小」圖示 → 網站設定 → 相機），再重新整理。";
+        if (DEV === "android") return `沒有鏡頭權限：點網址列左邊的鎖頭／設定圖示 → 權限 → 相機 → 允許，再重新整理。\n若仍不行：手機「設定 → 應用程式 → ${BROWSER} → 權限 → 相機」改成允許。`;
+        return `沒有鏡頭權限，請依序檢查：\n① 點網址列左邊的鎖頭（或「網站資訊」）圖示 → 相機改成「允許」→ 重新整理。\n② Windows「設定 → 隱私權與安全性 → 相機」：開啟「相機存取」與「讓應用程式存取相機」，並允許桌面應用程式（${BROWSER}）。\n③ 筆電若有鏡頭實體開關／F 鍵鏡頭鍵或滑蓋，請打開。`;
+      }
+      if (n === "NotFoundError" || n === "DevicesNotFoundError" || n === "OverconstrainedError")
+        return DEV === "desktop" ? "這台電腦沒有偵測到鏡頭（或已被停用）。請接上 USB 鏡頭，或改用下方「上傳照片」。" : "找不到可用的鏡頭，請改用下方「上傳照片」。";
+      if (n === "NotReadableError" || n === "TrackStartError" || n === "AbortError")
+        return DEV === "desktop" ? "鏡頭被其他程式占用（Teams、LINE、Zoom、相機 App 或其他分頁）。請關閉它們後再按一次「開啟鏡頭」。" : "鏡頭被其他 App 占用，請關閉其他使用相機的 App 後再試。";
+      return `無法開啟鏡頭（${n || "未知錯誤"}），請重新整理後再試，或改用下方「上傳照片」。`;
+    }
+
+    async function loadModel() {
+      if (landmarker) return landmarker;
+      setHint("正在下載姿勢辨識模型（第一次約 5–10 秒）…");
+      const { PoseLandmarker, FilesetResolver } = await import(`${MP_BASE}/vision_bundle.mjs`);
+      const fileset = await FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`);
+      const opts = (delegate) => ({ baseOptions: { modelAssetPath: MODEL_URL, delegate }, runningMode: "VIDEO", numPoses: 1 });
+      try { landmarker = await PoseLandmarker.createFromOptions(fileset, opts("GPU")); }
+      catch { landmarker = await PoseLandmarker.createFromOptions(fileset, opts("CPU")); }
+      return landmarker;
+    }
+    async function startCamera() {
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 720 }, height: { ideal: 960 } }, audio: false });
+      video.srcObject = stream;
+      await video.play();
+      $("mirrorBox").classList.toggle("mirror", facing === "user");
+    }
+
+    function drawSkeleton(lm, w, h) {
+      const [ia, ib, ic] = TESTS[testKey].joint;
+      const P = (i) => [lm[i].x * w, lm[i].y * h];
+      const bones = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+      ctx.lineWidth = Math.max(2, w / 220); ctx.strokeStyle = "rgba(255,255,255,.55)";
+      for (const [i, j] of bones) { if ((lm[i].visibility ?? 1) < .4 || (lm[j].visibility ?? 1) < .4) continue; ctx.beginPath(); ctx.moveTo(...P(i)); ctx.lineTo(...P(j)); ctx.stroke(); }
+      // 量測中的關節：藍色粗線 + 頂點圓圈
+      ctx.lineWidth = Math.max(4, w / 110); ctx.strokeStyle = "#3b82f6"; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(...P(ia)); ctx.lineTo(...P(ib)); ctx.lineTo(...P(ic)); ctx.stroke();
+      ctx.fillStyle = "#fff";
+      for (const i of [ia, ib, ic]) { ctx.beginPath(); ctx.arc(...P(i), Math.max(5, w / 90), 0, Math.PI * 2); ctx.fill(); }
+    }
+
+    function loop() {
+      if (!running) return;
+      const w = video.videoWidth, h = video.videoHeight;
+      if (w && h && video.currentTime !== lastVideoTime) {
+        lastVideoTime = video.currentTime;
+        if (canvas.width !== w) { canvas.width = w; canvas.height = h; }
+        const res = landmarker.detectForVideo(video, performance.now());
+        ctx.clearRect(0, 0, w, h);
+        const lm = res.landmarks && res.landmarks[0];
+        if (lm) {
+          drawSkeleton(lm, w, h);
+          const { angle } = measure(lm, w, h);
+          if (angle != null) {
+            lastSeen = performance.now();
+            smooth = smooth == null ? angle : smooth * 0.6 + angle * 0.4; // 平滑，避免數字亂跳
+            const now = Math.round(smooth);
+            $("nowDeg").textContent = `${now}°`;
+            if (maxAngle == null || now > maxAngle) { maxAngle = now; $("maxDeg").textContent = `${now}°`; $("saveBtn").disabled = false; }
+            setHint("");
+          } else {
+            setHint("看不清楚要量的關節，請退後一點、讓手臂／腿完整入鏡，光線亮一點。", true);
+          }
+        } else if (performance.now() - lastSeen > 800) {
+          setHint("畫面中找不到人，請站到鏡頭前、退後一點。", true);
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+
+    $("startBtn").onclick = async () => {
+      const btn = $("startBtn");
+      if (running) { // 關閉
+        running = false; stream?.getTracks().forEach((t) => t.stop()); stream = null; ctx.clearRect(0, 0, canvas.width, canvas.height);
+        $("placeholder").hidden = false; $("overlayTop").hidden = true; setHint(""); btn.textContent = "開啟鏡頭";
+        $("flipBtn").disabled = true; $("resetBtn").disabled = true; return;
+      }
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+        $("placeholder").hidden = false; $("hint").hidden = false;
+        setHint(insecureHint(), true); return;
+      }
+      if (!(await hasCamera())) { $("hint").hidden = false; setHint(camErrorHint({ name: "NotFoundError" }).replace("，或改用下方「上傳照片」", "").replace("請改用下方「上傳照片」", "請改用有鏡頭的手機開啟"), true); return; }
+      btn.disabled = true; btn.textContent = "準備中…";
+      let step = "cam";
+      try {
+        $("placeholder").hidden = true;
+        await startCamera();
+        step = "model"; await loadModel();
+        running = true; resetMeasure(); setHint("");
+        $("overlayTop").hidden = false; $("flipBtn").disabled = false; $("resetBtn").disabled = false;
+        btn.textContent = "關閉鏡頭"; loop();
+      } catch (e) {
+        console.error(e);
+        $("placeholder").hidden = false;
+        stream?.getTracks().forEach((t) => t.stop()); stream = null;
+        setHint(step === "cam" ? camErrorHint(e).replace(/，?或改用下方「上傳照片」/, "").replace("請改用下方「上傳照片」", "請改用有鏡頭的手機開啟") : "姿勢辨識模型下載失敗，請確認網路正常後再試一次。", true);
+        btn.textContent = "開啟鏡頭";
+      } finally { btn.disabled = false; }
+    };
+    $("flipBtn").onclick = async () => { facing = facing === "user" ? "environment" : "user"; try { await startCamera(); } catch {} };
+    $("resetBtn").onclick = resetMeasure;
+    $("saveBtn").onclick = () => {
+      if (maxAngle == null) return;
+      const list = loadHistory();
+      list.unshift({ test: testKey, name: TESTS[testKey].name, deg: maxAngle, at: new Date().toISOString() });
+      saveHistory(list); renderHistory();
+      if (EMBED) {
+        window.parent.postMessage({ type: "rom-saved", record: list[0] }, "*");
+        $("saveBtn").textContent = "已附上 ✓";
+        setTimeout(closeEmbed, 700);
+        return;
+      }
+      $("saveBtn").textContent = "已記錄 ✓"; setTimeout(() => ($("saveBtn").textContent = "記錄這次"), 1500);
+    };
+
+    // 測試用：讓自動化測試可以直接驗證角度計算
+    window.__rom = { measure: (lm, w, h, k) => { if (k) testKey = k; return measure(lm, w, h); } };
+
+    renderTests(); renderHow(); renderHistory();
+  </script>
+</body>
+</html>

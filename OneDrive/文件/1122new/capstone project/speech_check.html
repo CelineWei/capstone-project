@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>國台語語音檢查</title><style>
+body{font:17px/1.65 system-ui,sans-serif;background:#f1f5f9;color:#172554;margin:0}main{max-width:850px;margin:28px auto;padding:24px;background:white;border-radius:16px}h1{font-size:27px}button,select,textarea,input{font:inherit;padding:10px;border:1px solid #94a3b8;border-radius:8px}button{cursor:pointer;background:#1d4ed8;color:white;margin:5px 6px 5px 0}button:disabled{opacity:.5}textarea{box-sizing:border-box;width:100%;min-height:100px}label{display:block;margin-top:18px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eff6ff;padding:14px;border-radius:8px}small{color:#475569}#feedback{color:#9a3412}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px;border-bottom:1px solid #cbd5e1}
+</style></head><body><main>
+<h1>國台語語音檢查</h1><p>這裡只測試語音，不會建立掛號、問診紀錄或修改資料庫。</p>
+<button id="statusButton">檢查引擎狀態</button><pre id="status">尚未檢查。首次辨識會下載所選語言的模型，下載時間依網路而定。</pre>
+<label>語言 <select id="language"><option value="zh">國語</option><option value="taigi">台語</option></select></label>
+<label>朗讀速度 <select id="playbackRate"><option value="0.9">較慢 0.9 倍</option><option value="1">正常 1 倍</option><option value="1.08" selected>稍快 1.08 倍</option><option value="1.2">快 1.2 倍</option></select></label>
+<label>台語說話停頓 <select id="pauseLength"><option value="1400">較短：1.4 秒</option><option value="1800" selected>一般：1.8 秒</option><option value="2200">較長：2.2 秒</option><option value="2800">慢慢說：2.8 秒</option></select></label>
+<button id="warmup">預先載入所選語言模型</button>
+<p><small>語速與停頓設定會保存在本瀏覽器，回病患端重新整理後生效。說話容易停頓請選較長，不必追求最短。</small></p>
+<label for="reference">預期文字（台語辨識會轉為中文，請填對應的中文意思）</label>
+<textarea id="reference">我的右膝蓋痛三天，沒有跌倒，左腳不會麻。</textarea>
+<p><small>請以選定語言說出上方內容。可自行改成常用問句，並以同一份錄音比較更新前後結果。</small></p>
+<button id="record">開始錄音</button><button id="stop" disabled>停止並辨識</button><button id="cancel" disabled>取消</button>
+<label>或選擇既有錄音 <input type="file" id="audio" accept="audio/*"></label>
+<p role="status" id="feedback"></p>
+<label for="result">辨識文字（可修改後試聽）</label><textarea id="result"></textarea>
+<pre id="metrics">等待辨識。</pre>
+<label>台語輸入格式 <select id="format"><option value="hanzi">中文文字（本機字典轉讀音）</option><option value="poj">白話字 POJ（已校對讀音）</option></select></label>
+<p><small>本機模型為閩南語聲音，非專門訓練的台灣骨科聲音；字典轉讀音不等於完整國台語翻譯，需試聽確認。</small></p>
+<button id="play">依選定語言朗讀</button><button id="silence">停止播放</button>
+<p><small>國語朗讀使用瀏覽器聲音。台語在本機使用 MMS 模型合成，無需 API 金鑰。安裝時下載模型，日後合成不連網；模型限非商業用途。</small></p>
+<h2>建議逐一測試</h2><table><thead><tr><th>項目</th><th>要確認的內容</th></tr></thead><tbody>
+<tr><td>否定詞</td><td>「沒有跌倒」「不會麻」有沒有變成相反意思。</td></tr>
+<tr><td>左右與數字</td><td>右膝、左腳、三天、年齡、電話等須逐字確認。</td></tr>
+<tr><td>骨科部位</td><td>肩膀、手肘、手腕、腰、髖、膝蓋、腳踝、腳底。</td></tr>
+<tr><td>操作</td><td>錄音中按停止、辨識中按取消、切換語言後，不能出現舊結果。</td></tr>
+<tr><td>台語朗讀</td><td>由熟悉台語的人試聽腔口、專有名詞與數字；不能只看播放成功。</td></tr>
+</tbody></table>
+</main><script src="/api/speech/client.js"></script><script>
+const $ = id => document.getElementById(id); let recognition = null, uploadController = null, epoch = 0;
+function normalize(t) { return String(t).normalize("NFKC").toLowerCase().replace(/[\p{P}\p{Z}\s]/gu, ""); }
+function cer(reference, hypothesis) {
+  const a = Array.from(normalize(reference)), b = Array.from(normalize(hypothesis));
+  if (!a.length) return null;
+  let row = Array.from({length:b.length+1}, (_,i)=>i);
+  a.forEach((c,i) => { const next=[i+1]; b.forEach((d,j)=>next.push(Math.min(next[j]+1,row[j+1]+1,row[j]+(c===d?0:1)))); row=next; });
+  return { errors:row[b.length], characters:a.length, percent:Math.round(row[b.length]/a.length*1000)/10 };
+}
+function show(text, metadata) {
+  $("result").value = text;
+  const score = cer($("reference").value, text);
+  $("metrics").textContent = (score ? `字元錯誤率 CER：${score.percent}%（編輯距離 ${score.errors}／參考 ${score.characters} 字）\n` : "請先填預期文字。\n") + "CER 只比較文字，不能代表醫療內容正確率或台語發音品質。\n" + JSON.stringify(metadata,null,2);
+}
+function buttons(recording, busy) { $("record").disabled=recording||busy; $("stop").disabled=!recording; $("cancel").disabled=!recording&&!busy; }
+function cancel() { window.dispatchEvent(new Event("local-audio-stop")); epoch++; recognition?.abort(); recognition=null; uploadController?.abort(); uploadController=null; SpeechEngine.cancel(); buttons(false,false); }
+const prefs=SpeechEngine.getPreferences();
+$("playbackRate").value=String(prefs.playbackRate);
+$("pauseLength").value=String(prefs.taigiPauseMs);
+$("playbackRate").onchange=()=>SpeechEngine.configure({playbackRate:Number($("playbackRate").value)});
+$("pauseLength").onchange=()=>SpeechEngine.configure({taigiPauseMs:Number($("pauseLength").value)});
+$("warmup").onclick=async()=>{
+  $("warmup").disabled=true;$("feedback").textContent="正在載入模型；首次可能需要下載…";
+  try{
+    const response=await fetch(`/api/speech/warmup?lang=${$("language").value}`,{method:"POST"});
+    const data=await response.json();if(!response.ok)throw new Error(data.message||"模型載入失敗");
+    $("feedback").textContent="模型已載入，可以開始錄音。";$("statusButton").click();
+  }catch(error){$("feedback").textContent=error.message;}
+  finally{$("warmup").disabled=false;}
+};
+$("language").onchange=()=>{cancel();SpeechEngine.setLanguage($("language").value);$("feedback").textContent="";};
+$("statusButton").onclick=async()=>{try{$("status").textContent=JSON.stringify(await SpeechEngine.status(),null,2);}catch(e){$("status").textContent=e.message;}};
+$("record").onclick=()=>{
+  cancel(); const id=epoch; SpeechEngine.setLanguage($("language").value);
+  const rec=recognition=new SpeechEngine.Recognition();
+  rec.onresult=e=>{if(id===epoch)show(e.results[0][0].transcript,{language:e.language,needs_confirmation:e.needsConfirmation,quality_flags:e.qualityFlags});};
+  rec.onerror=e=>{if(id===epoch)$("feedback").textContent=e.message;};
+  rec.onend=()=>{if(id===epoch)buttons(false,false);};
+  buttons(true,false); $("feedback").textContent="請開始說話，說完後可按停止。"; rec.start();
+};
+$("stop").onclick=()=>{recognition?.stop();buttons(false,true);};
+$("cancel").onclick=()=>{cancel();$("feedback").textContent="已取消。";};
+$("audio").onchange=async event=>{
+  const file=event.target.files[0]; if(!file)return;
+  cancel(); const id=epoch;
+  if(file.size>10*1024*1024){$("feedback").textContent="音檔需小於 10 MB、45 秒以內。";return;}
+  uploadController=new AbortController();buttons(false,true);$("feedback").textContent="正在辨識音檔…";
+  const timer=setTimeout(()=>uploadController?.abort(),180000);
+  try{
+    const response=await fetch(`/api/asr?lang=${$("language").value}`,{method:"POST",headers:{"Content-Type":file.type||"audio/wav"},body:file,signal:uploadController.signal});
+    const data=await response.json(); if(id!==epoch)return;
+    if(!response.ok)throw new Error(data.message||"辨識失敗");
+    show(data.text,data);$("feedback").textContent=data.text?"辨識完成。":"沒有辨識到語音。";
+  }catch(e){if(id===epoch)$("feedback").textContent=e.name==="AbortError"?"辨識逾時，請稍後再試。":e.message;}
+  finally{clearTimeout(timer);if(id===epoch){buttons(false,false);uploadController=null;}}
+};
+$("play").onclick=async()=>{
+  cancel(); const text=$("result").value||$("reference").value;
+  if($("language").value!=="taigi"||$("format").value==="hanzi"){SpeechEngine.speak(text,$("language").value);return;}
+  const id=epoch;uploadController=new AbortController();$("feedback").textContent="正在本機合成白話字…";
+  try{
+    const response=await fetch("/api/speech/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,lang:"taigi",text_format:"poj"}),signal:uploadController.signal});
+    if(!response.ok){const data=await response.json();throw new Error(data.message||"合成失敗");}
+    const blob=await response.blob();if(id!==epoch)return;
+    const url=URL.createObjectURL(blob), player=new Audio(url);
+    const stop=()=>{player.pause();URL.revokeObjectURL(url);window.removeEventListener("local-audio-stop",stop);};
+    window.addEventListener("local-audio-stop",stop,{once:true});player.onended=stop;player.onerror=stop;
+    await player.play();$("feedback").textContent="請確認台語發音。";
+  }catch(e){if(id===epoch)$("feedback").textContent=e.message;}
+};
+$("silence").onclick=()=>{cancel();$("feedback").textContent="已停止播放。";};
+window.addEventListener("speech-feedback",e=>$("feedback").textContent=e.detail.message||"");
+window.addEventListener("taigi-asr-status",e=>{if(e.detail.busy)$("feedback").textContent="正在辨識，首次使用可能需要下載模型。";});
+window.addEventListener("pagehide",cancel);
+</script></body></html>

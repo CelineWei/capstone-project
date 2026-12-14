@@ -1,0 +1,104 @@
+{
+ "pairs": {
+  "兩週→兩個禮拜": {
+   "from": "兩週",
+   "to": "兩個禮拜",
+   "count": 1,
+   "sources": {
+    "test": 1
+   },
+   "examples": [
+    {
+     "heard": "我膝蓋痛了兩週",
+     "corrected": "我的膝蓋痛了兩個禮拜",
+     "source": "test"
+    }
+   ],
+   "status": "rejected",
+   "first_at": "2026-11-07T19:57",
+   "last_at": "2026-11-07T19:57",
+   "decided_by": "admin",
+   "decided_at": "2026-11-07T19:58"
+  },
+  "腕酸大→腕很痠大": {
+   "from": "腕酸大",
+   "to": "腕很痠大",
+   "count": 1,
+   "sources": {
+    "test": 1
+   },
+   "examples": [
+    {
+     "heard": "手腕酸大拇哥附近會痛是不是媽媽手",
+     "corrected": "手腕很痠，大拇指附近會痛，是不是媽媽手",
+     "source": "test"
+    }
+   ],
+   "status": "rejected",
+   "first_at": "2026-11-07T19:58",
+   "last_at": "2026-11-07T19:58",
+   "decided_by": "admin",
+   "decided_at": "2026-11-07T20:05"
+  },
+  "拇哥附→拇指附": {
+   "from": "拇哥附",
+   "to": "拇指附",
+   "count": 1,
+   "sources": {
+    "test": 1
+   },
+   "examples": [
+    {
+     "heard": "手腕酸大拇哥附近會痛是不是媽媽手",
+     "corrected": "手腕很痠，大拇指附近會痛，是不是媽媽手",
+     "source": "test"
+    }
+   ],
+   "status": "rejected",
+   "first_at": "2026-11-07T19:58",
+   "last_at": "2026-11-07T19:58",
+   "decided_by": "admin",
+   "decided_at": "2026-11-07T19:58"
+  },
+  "很酸大→很痠大": {
+   "from": "很酸大",
+   "to": "很痠大",
+   "count": 1,
+   "sources": {
+    "test": 1
+   },
+   "examples": [
+    {
+     "heard": "手腕很酸大拇指",
+     "corrected": "手腕很痠，大拇指附近會痛，是不是媽媽手",
+     "source": "test"
+    }
+   ],
+   "status": "approved",
+   "first_at": "2026-11-10T01:13",
+   "last_at": "2026-11-10T01:13",
+   "decided_by": "admin",
+   "decided_at": "2026-11-14T14:43"
+  },
+  "膝內側→膝外側": {
+   "from": "膝內側",
+   "to": "膝外側",
+   "count": 8,
+   "sources": {
+    "doctor": 8
+   },
+   "examples": [
+    {
+     "heard": "右膝內側痛 5 分",
+     "corrected": "右膝外側痛 5 分",
+     "source": "doctor"
+    }
+   ],
+   "status": "rejected",
+   "first_at": "2026-11-14T13:20",
+   "last_at": "2026-11-19T21:58",
+   "decided_by": "admin",
+   "decided_at": "2026-11-20T12:37"
+  }
+ }
+}
