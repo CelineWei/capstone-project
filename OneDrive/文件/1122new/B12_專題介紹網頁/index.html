@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>專題簡介｜B12 醫語搞定</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><span class="logo">＋</span><span><b>醫語搞定</b><small>AI 智慧語音掛號助理</small></span></a>
+  <button class="menu" aria-label="選單">☰</button>
+  <nav><a href="index.html" class=on>專題簡介</a><a href="system01.htm">問診分流</a><a href="system02.htm">掛號與登入</a><a href="system03.htm">診所管理端</a><a href="system04.htm">架構與成果</a><a href="team.htm">組員資料</a></nav>
+</header>
+<main>
+
+<section class="hero">
+  <div class="hero-text">
+    <p class="kicker">B12｜AI 智慧語音掛號助理</p>
+    <h1>說出哪裡痛<br><em>幫你找到合適的醫師</em></h1>
+    <p class="lead">病患用國語、台語、打字或手指指出不舒服的地方，系統引導問診、建議醫師並完成掛號，
+    同時把症狀整理成摘要，讓醫師在看診前就掌握重點。</p>
+    <p><a class="btn" href="system01.htm">看系統畫面 →</a> <a class="btn ghost" href="#origin">專題緣起</a></p>
+  </div>
+  <div class="voice" aria-hidden="true">
+    <div class="mic">🎙</div>
+    <div class="wave"><i style="animation-delay:0.00s"></i><i style="animation-delay:0.11s"></i><i style="animation-delay:0.22s"></i><i style="animation-delay:0.33s"></i><i style="animation-delay:0.44s"></i><i style="animation-delay:0.55s"></i><i style="animation-delay:0.66s"></i><i style="animation-delay:0.77s"></i><i style="animation-delay:0.88s"></i><i style="animation-delay:0.00s"></i><i style="animation-delay:0.11s"></i><i style="animation-delay:0.22s"></i><i style="animation-delay:0.33s"></i><i style="animation-delay:0.44s"></i><i style="animation-delay:0.55s"></i><i style="animation-delay:0.66s"></i><i style="animation-delay:0.77s"></i><i style="animation-delay:0.88s"></i><i style="animation-delay:0.00s"></i><i style="animation-delay:0.11s"></i><i style="animation-delay:0.22s"></i><i style="animation-delay:0.33s"></i><i style="animation-delay:0.44s"></i><i style="animation-delay:0.55s"></i><i style="animation-delay:0.66s"></i><i style="animation-delay:0.77s"></i><i style="animation-delay:0.88s"></i></div>
+    <p class="bubble b1">「右膝蓋內側痛兩個禮拜，上下樓梯會痛」</p>
+    <p class="bubble b2">問題方向：關節　推薦醫師與最快時段 ✓</p>
+  </div>
+</section>
+
+<section id="origin">
+  <h2 class="title">專題緣起</h2>
+  <p class="intro">合作的社區型骨科診所目前以現場掛號為主。經過與合作骨科醫師訪談，我們整理出四個問題：</p>
+  <div class="cards"><article class="card reveal"><span class="icon">🧾</span><h3>掛號流程仰賴人工</h3><p>病患需親自到診所，由櫃台確認身分、填寫資料，初診花的時間更多。</p></article><article class="card reveal"><span class="icon">👵</span><h3>高齡者操作困難</h3><p>部分長輩視力退化、不熟悉手機打字，也有人習慣用台語溝通。</p></article><article class="card reveal"><span class="icon">🗣</span><h3>症狀說不清楚</h3><p>只知道膝蓋或腰不舒服，卻不知道怎麼描述時間、程度與原因，也不知道該看誰。</p></article><article class="card reveal"><span class="icon">🩺</span><h3>看診前缺乏資訊</h3><p>症狀與健康背景多在進診間後才開始蒐集，醫師需反覆詢問。</p></article></div>
+  <p class="intro">因此我們不只把掛號搬到線上，而是把病患資料、掛號與看診前問診整合在同一套系統。
+  AI 只負責整理資訊與提供掛號建議，診斷與醫療判斷仍由醫師負責。</p>
+</section>
+
+<section>
+  <h2 class="title">專題特色</h2>
+  <div class="cards three"><article class="card reveal"><span class="icon">🎙</span><h3>國台語語音問診</h3><p>語音辨識在本機執行，錄音不上傳；辨識結果先讓病患確認。</p></article><article class="card reveal"><span class="icon">👉</span><h3>用手指指出痛點</h3><p>鏡頭偵測身體關節點，判斷 16 個部位，影像只在手機處理。</p></article><article class="card reveal"><span class="icon">📚</span><h3>有依據的分流</h3><p>以 RAG 知識庫限制 AI 判斷範圍，並可展開查看參考來源。</p></article><article class="card reveal"><span class="icon">🚨</span><h3>急症警訊由規則把關</h3><p>急症與非骨科警訊由程式規則判斷，不交給 AI，口語與台語說法也涵蓋。</p></article><article class="card reveal"><span class="icon">🪪</span><h3>健保卡拍照登入</h3><p>本機讀取卡號後登入，照片不儲存，卡號雜湊後才寫入資料庫。</p></article><article class="card reveal"><span class="icon">💬</span><h3>LINE 通知與提醒</h3><p>掛號、改期、取消即時通知，門診前一日與當日提醒。</p></article></div>
+</section>
+
+<section>
+  <h2 class="title">專題貢獻</h2>
+  <div class="two">
+    <article class="panel reveal"><h3>🎓 對學術界</h3><ul>
+      <li>提出「程式規則判斷警訊＋RAG 限制 AI 範圍＋醫師覆核」的分流架構實作案例。</li>
+      <li>提供門診情境下國語與台語語音辨識的初步測試結果（字元錯誤率 8.5% 與 40%），指出台語醫療用語與口音仍是主要挑戰。</li>
+      <li>嘗試以手指指向的姿勢辨識，作為語音與文字之外的症狀表達方式。</li>
+      <li>實作送往大型語言模型前的個資遮蔽流程，可供類似研究參考。</li></ul></article>
+    <article class="panel reveal"><h3>🏥 對實務界</h3><ul>
+      <li>讓只有現場掛號的社區診所，有線上掛號、改期、取消與通知的工具。</li>
+      <li>協助病患選擇合適的醫師，預期減少掛錯與重複轉介。</li>
+      <li>醫師看診前即可查看主訴、部位、問答與健康背景摘要。</li>
+      <li>以語音與指點降低高齡者與台語使用者的操作門檻，分擔櫃台詢問負擔。</li></ul></article>
+  </div>
+</section>
+<div class="pager"><span></span><a class="btn" href="system01.htm">系統畫面：問診分流 →</a></div>
+
+</main>
+<footer>中原大學 資訊管理學系　115 學年度畢業專題　B12 組<br><small>本系統僅提供掛號分流建議與看診前資訊整理，不進行醫療診斷。</small></footer>
+<script src="js/site.js"></script>
+</body>
+</html>

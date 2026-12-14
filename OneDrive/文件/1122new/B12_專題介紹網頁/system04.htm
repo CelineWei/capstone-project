@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>架構與成果｜B12 醫語搞定</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><span class="logo">＋</span><span><b>醫語搞定</b><small>AI 智慧語音掛號助理</small></span></a>
+  <button class="menu" aria-label="選單">☰</button>
+  <nav><a href="index.html">專題簡介</a><a href="system01.htm">問診分流</a><a href="system02.htm">掛號與登入</a><a href="system03.htm">診所管理端</a><a href="system04.htm" class=on>架構與成果</a><a href="team.htm">組員資料</a></nav>
+</header>
+<main>
+<section class="page-head"><p class="kicker">系統畫面展示 4</p><h1>系統架構與測試成果</h1><p class="lead">敏感資料盡量在診所電腦本機處理，送往雲端前先遮蔽個資。</p></section><section class="wide"><h2 class="title">系統架構</h2><figure class="shot browser reveal"><img src="images/architecture.png" alt="系統架構圖" loading="lazy"><figcaption>系統架構圖</figcaption></figure></section><section><h2 class="title">使用技術</h2><div class="table reveal"><table><tr><th>前端</th><td>React、PWA、HTML5／CSS3／JavaScript</td></tr><tr><th>後端</th><td>Python、FastAPI</td></tr><tr><th>資料庫</th><td>Supabase（PostgreSQL）</td></tr><tr><th>語音辨識</th><td>國語 Whisper large-v3-turbo、台語 Breeze-ASR-26（faster-whisper，本機執行）</td></tr><tr><th>語音合成</th><td>台語 MMS-TTS（本機）、國語瀏覽器語音合成</td></tr><tr><th>AI 判斷</th><td>OpenAI GPT</td></tr><tr><th>知識檢索</th><td>RAG、TF-IDF、scikit-learn、SQLite</td></tr><tr><th>影像辨識</th><td>MediaPipe、RapidOCR、OpenCV</td></tr><tr><th>通知與部署</th><td>LINE Messaging API、ngrok、PowerShell 服務監控</td></tr></table></div></section><section><h2 class="title">測試成果</h2><div class="stats"><div class="stat reveal"><b><span data-count="88">88</span>%</b><strong>部位判斷正確率</strong><small>50 筆模擬病例中 44 筆</small></div><div class="stat reveal"><b><span data-count="84">84</span>%</b><strong>推薦醫師正確率</strong><small>50 筆模擬病例中 42 筆</small></div><div class="stat reveal"><b><span data-count="92">92</span>%</b><strong>鏡頭指點正確率</strong><small>50 次測試中 46 次</small></div><div class="stat reveal"><b><span data-count="8.5">8.5</span>%</b><strong>國語辨識字元錯誤率</strong><small>30 句（越低越好）</small></div><div class="stat reveal"><b><span data-count="40">40</span>%</b><strong>台語辨識字元錯誤率</strong><small>30 句，後續優先改善</small></div><div class="stat reveal"><b><span data-count="4.8">4.8</span> 分</b><strong>問診與掛號平均時間</strong><small>10 位測試者</small></div></div><p class="intro small">病例為 AI 依骨科常見主訴生成的模擬病例，不含真實病患資料，並由合作醫師逐筆確認標準答案；實際使用時的正確率可能較低。測試者多為組員熟識的人，未來將在取得倫理審查後於診所以真實病例驗證。</p></section><section><h2 class="title">隱私與安全</h2><div class="cards three"><article class="card reveal"><span class="icon">🔒</span><h3>本機處理</h3><p>語音、健保卡照片在診所電腦處理；鏡頭影像只在手機處理。</p></article><article class="card reveal"><span class="icon">🙈</span><h3>個資遮蔽</h3><p>送往 OpenAI 前遮蔽身分證字號、手機、生日與已知姓名。</p></article><article class="card reveal"><span class="icon">✅</span><h3>告知同意</h3><p>問診與線上掛號前先說明資料用途，同意後才開始。</p></article></div></section><div class="pager"><a class="btn ghost" href="system03.htm">← 診所管理端</a><a class="btn" href="team.htm">組員資料 →</a></div>
+</main>
+<footer>中原大學 資訊管理學系　115 學年度畢業專題　B12 組<br><small>本系統僅提供掛號分流建議與看診前資訊整理，不進行醫療診斷。</small></footer>
+<script src="js/site.js"></script>
+</body>
+</html>
